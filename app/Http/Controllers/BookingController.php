@@ -1,0 +1,345 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Booking;
+use App\Models\BookingSeat;
+use App\Models\Payment;
+use App\Models\Schedule;
+use App\Models\Vehicle;
+use App\Models\VehicleSeat;
+use Carbon\Carbon;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class BookingController extends Controller
+{
+    /**
+     * Menyimpan pemesanan baru (tanpa login) dengan validasi keamanan & anti double-booking.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $vehicle = Vehicle::findOrFail($request->input('vehicle_id'));
+        abort_if($vehicle->status !== 'available', 404);
+
+        // 1. Validasi dasar + CAPTCHA anti-bot
+        $rules = [
+            'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'customer_name' => ['required', 'string', 'max:120'],
+            'customer_ktp' => ['required', 'digits:16'],
+            'customer_whatsapp' => ['required', 'regex:/^(08|628|\+628)[0-9]{7,13}$/'],
+            'customer_email' => ['nullable', 'email', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'payment_method' => ['required', 'in:manual_transfer'],
+            'captcha_answer' => ['required', 'integer'],
+        ];
+
+        if ($vehicle->vehicle_type === 'bus') {
+            $rules['schedule_id'] = ['required', 'exists:schedules,id'];
+            $rules['seat_ids'] = ['required', 'array', 'min:1', 'max:10'];
+            $rules['seat_ids.*'] = ['integer', 'distinct', 'exists:vehicle_seats,id'];
+            $rules['pickup_location'] = ['nullable', 'string', 'max:200'];
+            $rules['dropoff_location'] = ['nullable', 'string', 'max:200'];
+        } else {
+            $rules['start_date'] = ['required', 'date', 'after_or_equal:today'];
+            $rules['end_date'] = ['required', 'date', 'after_or_equal:start_date'];
+            $rules['pickup_location'] = ['required', 'string', 'max:200'];
+            $rules['dropoff_location'] = ['required', 'string', 'max:200'];
+        }
+
+        $validated = $request->validate($rules, [
+            'customer_ktp.digits' => 'Nomor KTP harus tepat 16 digit angka.',
+            'customer_whatsapp.regex' => 'Format nomor WhatsApp tidak valid (gunakan 08... atau 628...).',
+            'seat_ids.required' => 'Pilih minimal 1 kursi bus terlebih dahulu.',
+        ]);
+
+        // Verifikasi jawaban CAPTCHA session
+        $expectedCaptcha = (int) $request->session()->pull('booking_captcha_answer', -1);
+        if ((int) $validated['captcha_answer'] !== $expectedCaptcha) {
+            return back()
+                ->withInput()
+                ->withErrors(['captcha_answer' => 'Jawaban verifikasi anti-bot salah. Silakan coba lagi.']);
+        }
+
+        // Normalisasi nomor WA ke format 628...
+        $whatsapp = $this->normalizeWhatsapp($validated['customer_whatsapp']);
+
+        try {
+            $booking = DB::transaction(function () use ($vehicle, $validated, $whatsapp) {
+                $bookingCode = $this->generateBookingCode();
+
+                if ($vehicle->vehicle_type === 'bus') {
+                    $schedule = Schedule::with('route')
+                        ->where('id', $validated['schedule_id'])
+                        ->where('vehicle_id', $vehicle->id)
+                        ->where('status', 'scheduled')
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    // Pastikan semua kursi yang dipilih milik bus ini & aktif
+                    $seats = VehicleSeat::where('vehicle_id', $vehicle->id)
+                        ->whereIn('id', $validated['seat_ids'])
+                        ->where('is_active', true)
+                        ->get();
+
+                    if ($seats->count() !== count($validated['seat_ids'])) {
+                        throw new \RuntimeException('Beberapa kursi yang dipilih tidak valid untuk armada ini.');
+                    }
+
+                    // Cek bentrok kursi
+                    $alreadyBooked = BookingSeat::where('schedule_id', $schedule->id)
+                        ->whereIn('vehicle_seat_id', $seats->pluck('id'))
+                        ->where('is_active', true)
+                        ->exists();
+
+                    if ($alreadyBooked) {
+                        throw new \RuntimeException('Maaf, salah satu kursi baru saja dipesan pelanggan lain. Silakan pilih kursi lain.');
+                    }
+
+                    $seatCount = $seats->count();
+                    $totalAmount = $seatCount * (float) $schedule->price_per_seat;
+
+                    $booking = Booking::create([
+                        'booking_code' => $bookingCode,
+                        'booking_type' => 'bus',
+                        'vehicle_id' => $vehicle->id,
+                        'schedule_id' => $schedule->id,
+                        'customer_name' => $validated['customer_name'],
+                        'customer_ktp' => $validated['customer_ktp'],
+                        'customer_whatsapp' => $whatsapp,
+                        'customer_email' => $validated['customer_email'] ?? null,
+                        'start_date' => $schedule->departure_at->toDateString(),
+                        'end_date' => $schedule->arrival_at?->toDateString() ?? $schedule->departure_at->toDateString(),
+                        'pickup_location' => $validated['pickup_location'] ?: $schedule->route->origin,
+                        'dropoff_location' => $validated['dropoff_location'] ?: $schedule->route->destination,
+                        'passenger_count' => $seatCount,
+                        'subtotal_amount' => $totalAmount,
+                        'discount_amount' => 0,
+                        'total_amount' => $totalAmount,
+                        'booking_status' => 'pending',
+                        'notes' => $validated['notes'] ?? null,
+                        'expires_at' => now()->addHours(24),
+                    ]);
+
+                    foreach ($seats as $seat) {
+                        BookingSeat::create([
+                            'booking_id' => $booking->id,
+                            'schedule_id' => $schedule->id,
+                            'vehicle_seat_id' => $seat->id,
+                            'seat_price' => $schedule->price_per_seat,
+                            'is_active' => true,
+                        ]);
+                    }
+                } else {
+                    // Kunci baris kendaraan saat cek bentrok tanggal (anti double-booking mobil)
+                    Vehicle::where('id', $vehicle->id)->lockForUpdate()->first();
+
+                    $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+                    $endDate = Carbon::parse($validated['end_date'])->startOfDay();
+                    $days = $startDate->diffInDays($endDate) + 1;
+
+                    $hasOverlap = Booking::where('vehicle_id', $vehicle->id)
+                        ->where('booking_type', 'car')
+                        ->whereIn('booking_status', ['pending', 'confirmed', 'ongoing'])
+                        ->whereDate('start_date', '<=', $endDate->toDateString())
+                        ->whereDate('end_date', '>=', $startDate->toDateString())
+                        ->exists();
+
+                    if ($hasOverlap) {
+                        throw new \RuntimeException('Maaf, mobil sudah dipesan pada rentang tanggal tersebut. Silakan pilih tanggal lain.');
+                    }
+
+                    $totalAmount = $days * (float) $vehicle->base_price;
+
+                    $booking = Booking::create([
+                        'booking_code' => $bookingCode,
+                        'booking_type' => 'car',
+                        'vehicle_id' => $vehicle->id,
+                        'schedule_id' => null,
+                        'customer_name' => $validated['customer_name'],
+                        'customer_ktp' => $validated['customer_ktp'],
+                        'customer_whatsapp' => $whatsapp,
+                        'customer_email' => $validated['customer_email'] ?? null,
+                        'start_date' => $startDate->toDateString(),
+                        'end_date' => $endDate->toDateString(),
+                        'pickup_location' => $validated['pickup_location'],
+                        'dropoff_location' => $validated['dropoff_location'],
+                        'passenger_count' => 1,
+                        'subtotal_amount' => $totalAmount,
+                        'discount_amount' => 0,
+                        'total_amount' => $totalAmount,
+                        'booking_status' => 'pending',
+                        'notes' => $validated['notes'] ?? null,
+                        'expires_at' => now()->addHours(24),
+                    ]);
+                }
+
+                // Catat tagihan pembayaran awal
+                Payment::create([
+                    'booking_id' => $booking->id,
+                    'payment_method' => $validated['payment_method'],
+                    'payment_reference' => 'PAY-' . strtoupper(Str::random(10)),
+                    'amount' => $booking->total_amount,
+                    'payment_status' => 'pending',
+                ]);
+
+                return $booking;
+            });
+        } catch (QueryException $e) {
+            // Menangkap pelanggaran partial unique index PostgreSQL pada booking_seats
+            if ($e->getCode() === '23505') {
+                return back()->withInput()->withErrors([
+                    'seat_ids' => 'Kursi yang dipilih baru saja terpesan. Silakan muat ulang dan pilih kursi lain.',
+                ]);
+            }
+            throw $e;
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->withErrors(['booking' => $e->getMessage()]);
+        }
+
+        // Tandai sesi customer agar boleh langsung membuka halaman pembayaran pesanannya sendiri
+        $verifiedCodes = $request->session()->get('verified_bookings', []);
+        $verifiedCodes[] = $booking->booking_code;
+        $request->session()->put('verified_bookings', array_unique($verifiedCodes));
+
+        return redirect()
+            ->route('bookings.payment', $booking->booking_code)
+            ->with('success', 'Pesanan berhasil dibuat! Simpan kode booking Anda untuk pengecekan status.');
+    }
+
+    /**
+     * Halaman rincian tagihan & upload bukti pembayaran.
+     */
+    public function showPayment(Request $request, Booking $booking): View|RedirectResponse
+    {
+        if (!$this->isBookingAuthorized($request, $booking)) {
+            return redirect()
+                ->route('bookings.check', ['code' => $booking->booking_code])
+                ->withErrors(['booking_code' => 'Silakan verifikasi kode booking dan 4 digit terakhir WhatsApp Anda terlebih dahulu.']);
+        }
+
+        $booking->load(['vehicle', 'schedule.route', 'bookingSeats.vehicleSeat', 'latestPayment']);
+
+        return view('bookings.payment', [
+            'booking' => $booking,
+            'maskedKtp' => $this->maskKtp($booking->customer_ktp),
+        ]);
+    }
+
+    /**
+     * Upload bukti transfer manual.
+     */
+    public function uploadProof(Request $request, Booking $booking): RedirectResponse
+    {
+        if (!$this->isBookingAuthorized($request, $booking)) {
+            abort(403, 'Akses ditolak. Verifikasi pesanan Anda terlebih dahulu.');
+        }
+
+        $validated = $request->validate([
+            'proof_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'proof_image.required' => 'Pilih foto bukti transfer terlebih dahulu.',
+            'proof_image.max' => 'Ukuran gambar maksimal 2 MB.',
+        ]);
+
+        $payment = $booking->latestPayment;
+        abort_if(!$payment, 404);
+
+        if ($payment->payment_status === 'verified') {
+            return back()->with('success', 'Pembayaran ini sudah diverifikasi oleh admin.');
+        }
+
+        $path = $validated['proof_image']->store('payment_proofs', 'public');
+
+        $payment->update([
+            'proof_image_path' => $path,
+            'payment_status' => 'waiting_verification',
+            'paid_at' => now(),
+        ]);
+
+        return back()->with('success', 'Bukti transfer berhasil diunggah! Admin akan segera memverifikasi pesanan Anda.');
+    }
+
+    /**
+     * Form cek status pemesanan.
+     */
+    public function checkForm(Request $request): View
+    {
+        return view('bookings.check', [
+            'prefillCode' => $request->query('code'),
+            'booking' => null,
+            'maskedKtp' => null,
+        ]);
+    }
+
+    /**
+     * Verifikasi kepemilikan booking dengan Kode Booking + 4 digit terakhir WA.
+     */
+    public function checkStatus(Request $request): View|RedirectResponse
+    {
+        $validated = $request->validate([
+            'booking_code' => ['required', 'string', 'max:32'],
+            'whatsapp_last4' => ['required', 'digits:4'],
+        ], [
+            'whatsapp_last4.digits' => 'Masukkan tepat 4 digit terakhir nomor WhatsApp.',
+        ]);
+
+        $code = strtoupper(trim($validated['booking_code']));
+        $booking = Booking::with(['vehicle', 'schedule.route', 'bookingSeats.vehicleSeat', 'latestPayment'])
+            ->where('booking_code', $code)
+            ->first();
+
+        if (!$booking || substr($booking->customer_whatsapp, -4) !== $validated['whatsapp_last4']) {
+            return back()
+                ->withInput()
+                ->withErrors(['booking_code' => 'Kode booking atau 4 digit terakhir WhatsApp tidak cocok.']);
+        }
+
+        // Simpan izin akses di session agar customer bisa klik upload bukti bayar
+        $verifiedCodes = $request->session()->get('verified_bookings', []);
+        $verifiedCodes[] = $booking->booking_code;
+        $request->session()->put('verified_bookings', array_unique($verifiedCodes));
+
+        return view('bookings.check', [
+            'prefillCode' => $booking->booking_code,
+            'booking' => $booking,
+            'maskedKtp' => $this->maskKtp($booking->customer_ktp),
+        ]);
+    }
+
+    private function isBookingAuthorized(Request $request, Booking $booking): bool
+    {
+        $verifiedCodes = $request->session()->get('verified_bookings', []);
+        return in_array($booking->booking_code, $verifiedCodes, true);
+    }
+
+    private function generateBookingCode(): string
+    {
+        do {
+            $code = 'JT-' . now()->format('Ymd') . '-' . strtoupper(Str::random(5));
+        } while (Booking::where('booking_code', $code)->exists());
+
+        return $code;
+    }
+
+    private function normalizeWhatsapp(string $phone): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', $phone);
+        if (str_starts_with($digits, '0')) {
+            return '62' . substr($digits, 1);
+        }
+        return $digits;
+    }
+
+    private function maskKtp(string $ktp): string
+    {
+        if (strlen($ktp) <= 6) {
+            return '****';
+        }
+        return substr($ktp, 0, 4) . str_repeat('*', max(strlen($ktp) - 8, 4)) . substr($ktp, -4);
+    }
+}

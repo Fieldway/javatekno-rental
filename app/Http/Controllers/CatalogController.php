@@ -11,20 +11,14 @@ use Illuminate\View\View;
 
 class CatalogController extends Controller
 {
-    /**
-     * Menampilkan daftar layanan & katalog kendaraan (Mobil / Bus).
-     */
     public function index(Request $request): View
     {
-        $type = $request->query('type'); // null, 'car', atau 'bus'
-
+        $type = $request->query('type');
         $categories = ServiceCategory::where('is_active', true)->get();
 
         $vehicles = Vehicle::with('serviceCategory')
             ->where('status', 'available')
-            ->when(in_array($type, ['car', 'bus'], true), function ($query) use ($type) {
-                $query->where('vehicle_type', $type);
-            })
+            ->when(in_array($type, ['car', 'bus'], true), fn ($q) => $q->where('vehicle_type', $type))
             ->orderBy('vehicle_type')
             ->orderBy('name')
             ->get();
@@ -36,11 +30,6 @@ class CatalogController extends Controller
         ]);
     }
 
-    /**
-     * Menampilkan detail kendaraan.
-     * - Jika Bus: memuat jadwal keberangkatan + daftar kursi & status terpesan.
-     * - Jika Mobil: menampilkan form pilih tanggal sewa & lokasi jemput/kembali.
-     */
     public function show(Request $request, Vehicle $vehicle): View
     {
         abort_if($vehicle->status !== 'available', 404);
@@ -68,7 +57,6 @@ class CatalogController extends Controller
                 : $schedules->first();
 
             if ($selectedSchedule) {
-                // Ambil ID kursi yang sudah aktif dipesan pada jadwal ini
                 $bookedSeatIds = BookingSeat::where('schedule_id', $selectedSchedule->id)
                     ->where('is_active', true)
                     ->pluck('vehicle_seat_id')
@@ -76,11 +64,17 @@ class CatalogController extends Controller
             }
         }
 
+        // Anti-bot Math CAPTCHA sederhana berbasis session (berfungsi langsung tanpa API key)
+        $numA = random_int(2, 9);
+        $numB = random_int(1, 9);
+        $request->session()->put('booking_captcha_answer', $numA + $numB);
+
         return view('catalog.show', [
             'vehicle' => $vehicle,
             'schedules' => $schedules,
             'selectedSchedule' => $selectedSchedule,
             'bookedSeatIds' => $bookedSeatIds,
+            'captchaQuestion' => "{$numA} + {$numB}",
         ]);
     }
 }

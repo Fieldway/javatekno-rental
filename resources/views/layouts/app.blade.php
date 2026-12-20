@@ -8,25 +8,41 @@
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-            <a href="{{ route('home') }}" class="flex items-center gap-2 font-bold text-lg text-indigo-700">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <a href="{{ route('home') }}" class="flex items-center gap-2 font-bold text-lg text-indigo-700 shrink-0">
                 <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm">JT</span>
                 <span>JavaTekno Rental</span>
             </a>
 
-            <nav class="flex items-center gap-5 text-sm font-medium text-slate-600">
-                <a href="{{ route('vehicles.index') }}" class="hover:text-indigo-600">Semua Armada</a>
-                <a href="{{ route('vehicles.index', ['type' => 'car']) }}" class="hover:text-indigo-600">Rental Mobil</a>
-                <a href="{{ route('vehicles.index', ['type' => 'bus']) }}" class="hover:text-indigo-600">Tiket Bus</a>
-                <span class="text-slate-300">|</span>
-                <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Pesan Tanpa Login
-                </span>
+            <nav class="flex items-center gap-4 sm:gap-5 text-sm font-medium text-slate-600">
+                <a href="{{ route('vehicles.index') }}" class="hover:text-indigo-600">Armada</a>
+                <a href="{{ route('vehicles.index', ['type' => 'car']) }}" class="hover:text-indigo-600 hidden sm:inline">Mobil</a>
+                <a href="{{ route('vehicles.index', ['type' => 'bus']) }}" class="hover:text-indigo-600 hidden sm:inline">Bus</a>
+                <a href="{{ route('bookings.check') }}" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200">
+                    Cek Pesanan
+                </a>
             </nav>
         </div>
     </header>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+        @if (session('success'))
+            <div class="mb-6 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="mb-6 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800">
+                <p class="font-semibold mb-1">Periksa kembali data Anda:</p>
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         @yield('content')
     </main>
 

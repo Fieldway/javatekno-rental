@@ -51,7 +51,7 @@
             </div>
         </div>
 
-        {{-- Kolom Kanan: Pilih Jadwal & Kursi (Bus) atau Tanggal & Lokasi (Mobil) --}}
+        {{-- Kolom Kanan: Form Pemesanan Tanpa Login --}}
         <div class="lg:col-span-2">
             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
                 @if ($vehicle->vehicle_type === 'bus')
@@ -82,90 +82,113 @@
                         </div>
 
                         @if ($selectedSchedule)
-                            <h2 class="text-lg font-bold text-slate-900 mb-1">2. Pilih Nomor Kursi</h2>
-                            <p class="text-sm text-slate-500 mb-4">
-                                Kursi berwarna abu-abu sudah dipesan orang lain. Klik kursi putih untuk memilih.
-                            </p>
+                            <form action="{{ route('bookings.store') }}" method="POST" class="space-y-6">
+                                @csrf
+                                <input type="hidden" name="vehicle_id" value="{{ $vehicle->id }}">
+                                <input type="hidden" name="schedule_id" value="{{ $selectedSchedule->id }}">
+                                <input type="hidden" name="payment_method" value="manual_transfer">
 
-                            <div class="flex flex-wrap gap-4 text-xs text-slate-600 mb-4">
-                                <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded border border-slate-300 bg-white"></span> Tersedia</span>
-                                <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-indigo-600"></span> Dipilih</span>
-                                <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-slate-300"></span> Terpesan</span>
-                            </div>
-
-                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 max-w-md">
-                                <div class="text-right text-xs font-medium text-slate-500 mb-3 pb-2 border-b border-dashed border-slate-300">
-                                    Depan / Sopir
-                                </div>
-
-                                <div class="grid grid-cols-4 gap-3" id="seat-grid" data-price="{{ (int) $selectedSchedule->price_per_seat }}">
-                                    @foreach ($vehicle->seats as $seat)
-                                        @php $isBooked = in_array($seat->id, $bookedSeatIds, true); @endphp
-                                        <label class="relative block">
-                                            <input type="checkbox"
-                                                   name="seat_ids[]"
-                                                   value="{{ $seat->id }}"
-                                                   data-label="{{ $seat->seat_number }}"
-                                                   class="peer sr-only seat-checkbox"
-                                                   {{ $isBooked ? 'disabled' : '' }}>
-                                            <span class="flex h-11 items-center justify-center rounded-lg border text-sm font-semibold transition
-                                                {{ $isBooked
-                                                    ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed'
-                                                    : 'bg-white border-slate-300 text-slate-700 cursor-pointer hover:border-indigo-400 peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white' }}">
-                                                {{ $seat->seat_number }}
-                                            </span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            </div>
-
-                            <div class="mt-6 p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
                                 <div>
-                                    <p class="text-slate-600">Kursi dipilih: <strong id="selected-seats-label" class="text-slate-900">Belum ada</strong></p>
-                                    <p class="text-slate-600">Estimasi total: <strong id="selected-seats-total" class="text-indigo-700">Rp 0</strong></p>
+                                    <h2 class="text-lg font-bold text-slate-900 mb-1">2. Pilih Nomor Kursi</h2>
+                                    <p class="text-sm text-slate-500 mb-4">Abu-abu = sudah terpesan. Klik kursi putih untuk memilih.</p>
+
+                                    <div class="flex flex-wrap gap-4 text-xs text-slate-600 mb-3">
+                                        <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded border border-slate-300 bg-white"></span> Tersedia</span>
+                                        <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-indigo-600"></span> Dipilih</span>
+                                        <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-slate-300"></span> Terpesan</span>
+                                    </div>
+
+                                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 max-w-md">
+                                        <div class="text-right text-xs font-medium text-slate-500 mb-3 pb-2 border-b border-dashed border-slate-300">
+                                            Depan / Sopir
+                                        </div>
+                                        <div class="grid grid-cols-4 gap-3" id="seat-grid" data-price="{{ (int) $selectedSchedule->price_per_seat }}">
+                                            @foreach ($vehicle->seats as $seat)
+                                                @php $isBooked = in_array($seat->id, $bookedSeatIds, true); @endphp
+                                                <label class="relative block">
+                                                    <input type="checkbox"
+                                                           name="seat_ids[]"
+                                                           value="{{ $seat->id }}"
+                                                           data-label="{{ $seat->seat_number }}"
+                                                           class="peer sr-only seat-checkbox"
+                                                           {{ $isBooked ? 'disabled' : '' }}
+                                                           {{ in_array($seat->id, old('seat_ids', [])) ? 'checked' : '' }}>
+                                                    <span class="flex h-11 items-center justify-center rounded-lg border text-sm font-semibold transition
+                                                        {{ $isBooked
+                                                            ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed'
+                                                            : 'bg-white border-slate-300 text-slate-700 cursor-pointer hover:border-indigo-400 peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white' }}">
+                                                        {{ $seat->seat_number }}
+                                                    </span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-4 p-3 rounded-lg bg-indigo-50 border border-indigo-100 text-sm flex flex-wrap justify-between gap-2">
+                                        <span>Kursi dipilih: <strong id="selected-seats-label">Belum ada</strong></span>
+                                        <span>Total: <strong id="selected-seats-total" class="text-indigo-700">Rp 0</strong></span>
+                                    </div>
                                 </div>
-                                <span class="text-xs px-3 py-1.5 rounded-lg bg-indigo-100 text-indigo-700 font-medium">
-                                    Form checkout aktif di Langkah 4
-                                </span>
-                            </div>
+
+                                @include('bookings._customer_fields', ['vehicle' => $vehicle, 'captchaQuestion' => $captchaQuestion])
+
+                                <button type="submit"
+                                        class="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition cursor-pointer">
+                                    Buat Pesanan & Lanjut Pembayaran
+                                </button>
+                            </form>
                         @endif
                     @endif
                 @else
-                    <h2 class="text-lg font-bold text-slate-900 mb-1">Pilih Tanggal Sewa & Lokasi</h2>
-                    <p class="text-sm text-slate-500 mb-5">Hitung estimasi biaya sewa mobil sebelum lanjut ke formulir pemesanan.</p>
+                    <form action="{{ route('bookings.store') }}" method="POST" class="space-y-6">
+                        @csrf
+                        <input type="hidden" name="vehicle_id" value="{{ $vehicle->id }}">
+                        <input type="hidden" name="payment_method" value="manual_transfer">
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="car-calc" data-price="{{ (int) $vehicle->base_price }}">
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Tanggal Mulai</label>
-                            <input type="date" id="start_date" min="{{ now()->toDateString() }}"
-                                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Tanggal Selesai</label>
-                            <input type="date" id="end_date" min="{{ now()->toDateString() }}"
-                                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Lokasi Penjemputan</label>
-                            <input type="text" placeholder="Contoh: Alun-Alun Ponorogo"
-                                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Lokasi Pengembalian</label>
-                            <input type="text" placeholder="Contoh: Bandara Juanda Surabaya"
-                                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                        </div>
-                    </div>
+                            <h2 class="text-lg font-bold text-slate-900 mb-1">1. Pilih Tanggal Sewa & Lokasi</h2>
+                            <p class="text-sm text-slate-500 mb-4">Tentukan periode penyewaan dan lokasi serah terima unit.</p>
 
-                    <div class="mt-6 p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
-                        <div>
-                            <p class="text-slate-600">Durasi: <strong id="car-days" class="text-slate-900">0 hari</strong></p>
-                            <p class="text-slate-600">Estimasi total: <strong id="car-total" class="text-indigo-700">Rp 0</strong></p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="car-calc" data-price="{{ (int) $vehicle->base_price }}">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Tanggal Mulai *</label>
+                                    <input type="date" name="start_date" id="start_date" required
+                                           min="{{ now()->toDateString() }}" value="{{ old('start_date') }}"
+                                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Tanggal Selesai *</label>
+                                    <input type="date" name="end_date" id="end_date" required
+                                           min="{{ now()->toDateString() }}" value="{{ old('end_date') }}"
+                                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Lokasi Penjemputan *</label>
+                                    <input type="text" name="pickup_location" required value="{{ old('pickup_location') }}"
+                                           placeholder="Contoh: Alun-Alun Ponorogo"
+                                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">Lokasi Pengembalian *</label>
+                                    <input type="text" name="dropoff_location" required value="{{ old('dropoff_location') }}"
+                                           placeholder="Contoh: Bandara Juanda Surabaya"
+                                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+                                </div>
+                            </div>
+
+                            <div class="mt-4 p-3 rounded-lg bg-indigo-50 border border-indigo-100 text-sm flex flex-wrap justify-between gap-2">
+                                <span>Durasi: <strong id="car-days">0 hari</strong></span>
+                                <span>Estimasi total: <strong id="car-total" class="text-indigo-700">Rp 0</strong></span>
+                            </div>
                         </div>
-                        <span class="text-xs px-3 py-1.5 rounded-lg bg-indigo-100 text-indigo-700 font-medium">
-                            Form checkout aktif di Langkah 4
-                        </span>
-                    </div>
+
+                        @include('bookings._customer_fields', ['vehicle' => $vehicle, 'captchaQuestion' => $captchaQuestion])
+
+                        <button type="submit"
+                                class="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition cursor-pointer">
+                            Buat Pesanan & Lanjut Pembayaran
+                        </button>
+                    </form>
                 @endif
             </div>
         </div>
@@ -176,22 +199,23 @@
 <script>
     const formatRupiah = (num) => 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
 
-    // Logika hitung estimasi kursi bus
     const seatGrid = document.getElementById('seat-grid');
     if (seatGrid) {
         const pricePerSeat = parseInt(seatGrid.dataset.price || '0', 10);
         const labelEl = document.getElementById('selected-seats-label');
         const totalEl = document.getElementById('selected-seats-total');
 
-        seatGrid.addEventListener('change', () => {
+        const updateSeats = () => {
             const checked = Array.from(seatGrid.querySelectorAll('.seat-checkbox:checked'));
             const labels = checked.map((el) => el.dataset.label);
             labelEl.textContent = labels.length ? labels.join(', ') : 'Belum ada';
             totalEl.textContent = formatRupiah(labels.length * pricePerSeat);
-        });
+        };
+
+        seatGrid.addEventListener('change', updateSeats);
+        updateSeats();
     }
 
-    // Logika hitung estimasi hari sewa mobil
     const carCalc = document.getElementById('car-calc');
     if (carCalc) {
         const pricePerDay = parseInt(carCalc.dataset.price || '0', 10);
@@ -212,6 +236,7 @@
 
         startInput.addEventListener('change', recalc);
         endInput.addEventListener('change', recalc);
+        recalc();
     }
 </script>
 @endpush
