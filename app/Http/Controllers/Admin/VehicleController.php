@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\ServiceCategory;
+use App\Models\Vehicle;
+use App\Models\VehicleSeat;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class VehicleController extends Controller
+{
+    public function index(): View
+    {
+        $vehicles = Vehicle::with('serviceCategory')
+            ->withCount('seats')
+            ->orderBy('vehicle_type')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.vehicles.index', compact('vehicles'));
+    }
+
+    public function create(): View
+    {
+        $categories = ServiceCategory::where('is_active', true)->orderBy('name')->get();
+        return view('admin.vehicles.create', compact('categories'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'service_category_id' => ['required', 'exists:service_categories,id'],
+            'name' => ['required', 'string', 'max:120'],
+            'plate_number' => ['required', 'string', 'max:30', 'unique:vehicles,plate_number'],
+            'vehicle_type' => ['required', 'in:car,bus'],
+            'capacity' => ['required', 'integer', 'min:1', 'max:80'],
+            'facilities' => ['nullable', 'string', 'max:500'],
+            'base_price' => ['required', 'numeric', 'min:0'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'status' => ['required', 'in:available,maintenance,inactive'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $photoPath = $request->hasFile('photo')
+            ? $request->file('photo')->store('vehicles', 'public')
+            : null;
+
+        $facilities = !empty($validated['facilities'])
+            ? array_values(array_filter(array_map('trim', explode(',', $validated['facilities']))))
+            : [];
+
+        DB::transaction(function () use ($validated, $photoPath, $facilities) {
+            $vehicle = Vehicle::create([
+                'service_category_id' => $validated['service_category_id'],
+                'name' => $validated['name'],
+                'slug' => Str::slug($validated['name']) . '-' . Str::lower(Str::random(4)),
+                'plate_number' => strtoupper($validated['plate_number']),
+                'vehicle_type' => $validated['vehicle_type'],
+                'capacity' => $validated['capacity'],
+                'facilities' => $facilities,
+                'base_price' => $validated['base_price'],
+                'photo_path' => $photoPath,
+                'description' => $validated['description'] ?? null,
+                'status' => $validated['status'],
+            ]);
+
+            // Otomatis generate konfigurasi kursi 2-2 (A, B, C, D) jika tipe bus
+            if ($vehicle->vehicle_type === 'bus') {
+                $this->generateBusSeats($vehicle, (int) $validated['capacity']);
+            }
+        });
+
+        return redirect()->route('admin.vehicles.index')->with('success', 'Kendaraan berhasil ditambahkan.');
+    }
+
+    public function edit(Vehicle $vehicle): View
+    {
+        $categories = ServiceCategory::orderBy('name')->get();
+        return view('admin.vehicles.edit', compact('vehicle', 'categories'));
+    }
+
+    public function update(Request $request, Vehicle $vehicle): RedirectResponse
+    {
+        $validated = $request->validate([
+            'service_category_id' => ['required', 'exists:service_categories,id'],
+            'name' => ['required', 'string', 'max:120'],
+            'plate_number' => ['required', 'string', 'max:30', 'unique:vehicles,plate_number,' . $vehicle->id],
+            'capacity' => ['required', 'integer', 'min:1', 'max:80'],
+            'facilities' => ['nullable', 'string', 'max:500'],
+            'base_price' => ['required', 'numeric', 'min:0'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'status' => ['required', 'in:available,maintenance,inactive'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $photoPath = $vehicle->photo_path;
+        if ($request->hasFile('photo')) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            $photoPath = $request->file('photo')->store('vehicles', 'public');
+        }
+
+        $facilities = !empty($validated['facilities'])
+            ? array_values(array_filter(array_map('trim', explode(',', $validated['facilities']))))
+            : [];
+
+        $vehicle->update([
+            'service_category_id' => $validated['service_category_id'],
+            'name' => $validated['name'],
+            'plate_number' => strtoupper($validated['plate_number']),
+            'capacity' => $validated['capacity'],
+            'facilities' => $facilities,
+            'base_price' => $validated['base_price'],
+            'photo_path' => $photoPath,
+            'description' => $validated['description'] ?? null,
+            'status' => $validated['status'],
+        ]);
+
+        return redirect()->route('admin.vehicles.index')->with('success', 'Data kendaraan berhasil diperbarui.');
+    }
+
+    private function generateBusSeats(Vehicle $vehicle, int $capacity): void
+    {
+        $columns = ['A', 'B', 'C', 'D'];
+        $created = 0;
+        $row = 1;
+
+        while ($created < $capacity) {
+            foreach ($columns as $idx => $col) {
+                if ($created >= $capacity) {
+                    break;
+                }
+                VehicleSeat::create([
+                    'vehicle_id' => $vehicle->id,
+                    'seat_number' => $row . $col,
+                    'row_number' => $row,
+                    'column_number' => $idx + 1,
+                    'seat_type' => 'standard',
+                    'is_active' => true,
+                ]);
+                $created++;
+            }
+            $row++;
+        }
+    }
+}

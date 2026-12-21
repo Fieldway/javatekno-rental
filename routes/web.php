@@ -3,6 +3,12 @@
 use App\Http\Controllers\Admin\AdminBookingController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\RouteController;
+use App\Http\Controllers\Admin\ScheduleController;
+use App\Http\Controllers\Admin\ServiceCategoryController;
+use App\Http\Controllers\Admin\VehicleController;
+use App\Http\Controllers\Admin\WhatsappTemplateController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CatalogController;
 use Illuminate\Support\Facades\Route;
@@ -42,10 +48,40 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+        // Transaksi & Verifikasi
         Route::get('/bookings', [AdminBookingController::class, 'index'])->name('bookings.index');
         Route::get('/bookings/{booking}', [AdminBookingController::class, 'show'])->name('bookings.show');
         Route::post('/bookings/{booking}/verify-payment', [AdminBookingController::class, 'verifyPayment'])->name('bookings.verify');
         Route::post('/bookings/{booking}/reject', [AdminBookingController::class, 'reject'])->name('bookings.reject');
         Route::patch('/bookings/{booking}/status', [AdminBookingController::class, 'updateStatus'])->name('bookings.status');
+
+        // Master Data: Kategori Layanan
+        Route::get('/categories', [ServiceCategoryController::class, 'index'])->name('categories.index');
+        Route::post('/categories', [ServiceCategoryController::class, 'store'])->name('categories.store');
+        Route::patch('/categories/{category}/toggle', [ServiceCategoryController::class, 'toggle'])->name('categories.toggle');
+
+        // Master Data: Kendaraan (Mobil & Bus)
+        Route::get('/vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
+        Route::get('/vehicles/create', [VehicleController::class, 'create'])->name('vehicles.create');
+        Route::post('/vehicles', [VehicleController::class, 'store'])->name('vehicles.store');
+        Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])->name('vehicles.edit');
+        Route::put('/vehicles/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
+
+        // Master Data: Rute
+        Route::get('/routes', [RouteController::class, 'index'])->name('routes.index');
+        Route::post('/routes', [RouteController::class, 'store'])->name('routes.store');
+        Route::patch('/routes/{route}/toggle', [RouteController::class, 'toggle'])->name('routes.toggle');
+
+        // Master Data: Jadwal Bus
+        Route::get('/schedules', [ScheduleController::class, 'index'])->name('schedules.index');
+        Route::post('/schedules', [ScheduleController::class, 'store'])->name('schedules.store');
+        Route::patch('/schedules/{schedule}/status', [ScheduleController::class, 'updateStatus'])->name('schedules.status');
+
+        // Template WhatsApp
+        Route::get('/templates', [WhatsappTemplateController::class, 'index'])->name('templates.index');
+        Route::put('/templates/{template}', [WhatsappTemplateController::class, 'update'])->name('templates.update');
+
+        // Laporan Pendapatan
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     });
 });
