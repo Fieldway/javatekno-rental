@@ -14,10 +14,10 @@
             <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
                 <div class="h-52 bg-slate-100 flex items-center justify-center">
                     @if ($vehicle->photo_path)
-                        <img src="{{ asset('storage/' . $vehicle->photo_path) }}" alt="{{ $vehicle->name }}" class="w-full h-full object-cover">
+                        <img src="{{ \Illuminate\Support\Str::startsWith($vehicle->photo_path, ['http://', 'https://']) ? $vehicle->photo_path : asset('storage/' . $vehicle->photo_path) }}" alt="{{ $vehicle->name }}" class="w-full h-full object-cover">
                     @else
                         <span class="text-slate-400 text-sm">
-                            {{ $vehicle->vehicle_type === 'bus' ? '🚌 Foto Bus' : '🚗 Foto Mobil' }}
+                            {{ $vehicle->vehicle_type === 'bus' ? 'Foto Bus' : 'Foto Mobil' }}
                         </span>
                     @endif
                 </div>

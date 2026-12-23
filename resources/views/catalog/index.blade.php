@@ -35,10 +35,10 @@
                 <article class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
                     <div class="h-44 bg-slate-100 relative flex items-center justify-center">
                         @if ($vehicle->photo_path)
-                            <img src="{{ asset('storage/' . $vehicle->photo_path) }}" alt="{{ $vehicle->name }}" class="w-full h-full object-cover">
+                            <img src="{{ \Illuminate\Support\Str::startsWith($vehicle->photo_path, ['http://', 'https://']) ? $vehicle->photo_path : asset('storage/' . $vehicle->photo_path) }}" alt="{{ $vehicle->name }}" class="w-full h-full object-cover">
                         @else
                             <span class="text-slate-400 text-sm font-medium">
-                                {{ $vehicle->vehicle_type === 'bus' ? '🚌 Armada Bus' : '🚗 Armada Mobil' }}
+                                {{ $vehicle->vehicle_type === 'bus' ? 'Armada Bus' : 'Armada Mobil' }}
                             </span>
                         @endif
                         <span class="absolute top-3 left-3 text-xs font-semibold px-2.5 py-1 rounded-full {{ $vehicle->vehicle_type === 'bus' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800' }}">

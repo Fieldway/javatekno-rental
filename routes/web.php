@@ -29,6 +29,8 @@ Route::get('/bookings/{booking:booking_code}/payment', [BookingController::class
 Route::post('/bookings/{booking:booking_code}/payment', [BookingController::class, 'uploadProof'])
     ->middleware('throttle:10,1')
     ->name('bookings.upload-proof');
+Route::get('/bookings/{booking:booking_code}/ticket', [BookingController::class, 'showTicket'])
+    ->name('bookings.ticket');
 
 Route::get('/check-booking', [BookingController::class, 'checkForm'])->name('bookings.check');
 Route::post('/check-booking', [BookingController::class, 'checkStatus'])

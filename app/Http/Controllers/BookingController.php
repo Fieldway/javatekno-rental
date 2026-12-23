@@ -114,8 +114,8 @@ class BookingController extends Controller
                         'customer_email' => $validated['customer_email'] ?? null,
                         'start_date' => $schedule->departure_at->toDateString(),
                         'end_date' => $schedule->arrival_at?->toDateString() ?? $schedule->departure_at->toDateString(),
-                        'pickup_location' => $validated['pickup_location'] ?: $schedule->route->origin,
-                        'dropoff_location' => $validated['dropoff_location'] ?: $schedule->route->destination,
+                        'pickup_location' => !empty($validated['pickup_location']) ? $validated['pickup_location'] : $schedule->route->origin,
+                        'dropoff_location' => !empty($validated['dropoff_location']) ? $validated['dropoff_location'] : $schedule->route->destination,
                         'passenger_count' => $seatCount,
                         'subtotal_amount' => $totalAmount,
                         'discount_amount' => 0,
@@ -262,6 +262,29 @@ class BookingController extends Controller
         ]);
 
         return back()->with('success', 'Bukti transfer berhasil diunggah! Admin akan segera memverifikasi pesanan Anda.');
+    }
+
+
+    /**
+     * Menampilkan E-Ticket / Invoice Digital (siap cetak / Save as PDF).
+     * Bisa dibuka oleh customer yang sudah terverifikasi di session atau admin yang login.
+     */
+    public function showTicket(Request $request, Booking $booking): View|RedirectResponse
+    {
+        $isAdmin = $request->user() && $request->user()->role === 'admin';
+
+        if (!$isAdmin && !$this->isBookingAuthorized($request, $booking)) {
+            return redirect()
+                ->route('bookings.check', ['code' => $booking->booking_code])
+                ->withErrors(['booking_code' => 'Silakan verifikasi kode booking dan 4 digit terakhir WhatsApp Anda terlebih dahulu.']);
+        }
+
+        $booking->load(['vehicle', 'schedule.route', 'bookingSeats.vehicleSeat', 'latestPayment']);
+
+        return view('bookings.ticket', [
+            'booking' => $booking,
+            'maskedKtp' => $this->maskKtp($booking->customer_ktp),
+        ]);
     }
 
     /**

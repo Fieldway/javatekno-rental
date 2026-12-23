@@ -58,10 +58,16 @@
                     <p>Status Pembayaran: <strong class="uppercase">{{ $booking->latestPayment->payment_status ?? 'pending' }}</strong></p>
                 </div>
 
-                <a href="{{ route('bookings.payment', $booking->booking_code) }}"
-                   class="inline-block text-sm font-medium text-indigo-600 hover:underline">
-                    Buka halaman pembayaran / unggah bukti transfer &rarr;
-                </a>
+                <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <a href="{{ route('bookings.payment', $booking->booking_code) }}"
+                       class="inline-block text-sm font-medium text-indigo-600 hover:underline">
+                        Buka halaman pembayaran / unggah bukti transfer &rarr;
+                    </a>
+                    <a href="{{ route('bookings.ticket', $booking->booking_code) }}" target="_blank"
+                       class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+                        Cetak E-Ticket / Invoice
+                    </a>
+                </div>
             </div>
         @endif
     </div>

@@ -66,6 +66,12 @@
                 <p class="text-xs text-slate-500 mt-1">
                     Simpan kode booking <strong>{{ $booking->booking_code }}</strong> dan 4 digit terakhir WA Anda (<strong>{{ substr($booking->customer_whatsapp, -4) }}</strong>) untuk mengecek status kapan saja.
                 </p>
+                <div class="mt-3">
+                    <a href="{{ route('bookings.ticket', $booking->booking_code) }}" target="_blank"
+                       class="inline-block px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+                        Lihat / Cetak E-Ticket &amp; Invoice
+                    </a>
+                </div>
             </div>
         </div>
 
