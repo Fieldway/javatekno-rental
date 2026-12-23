@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\Admin\AdminBookingController;
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RouteController;
 use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\ServiceCategoryController;
 use App\Http\Controllers\Admin\VehicleController;
+use App\Http\Controllers\Admin\VehicleSeatController;
 use App\Http\Controllers\Admin\WhatsappTemplateController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CatalogController;
@@ -20,6 +22,7 @@ Route::get('/', [CatalogController::class, 'index'])->name('home');
 Route::get('/vehicles', [CatalogController::class, 'index'])->name('vehicles.index');
 Route::get('/vehicles/{vehicle:slug}', [CatalogController::class, 'show'])->name('vehicles.show');
 
+Route::redirect('/bookings', '/');
 Route::post('/bookings', [BookingController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('bookings.store');
@@ -68,6 +71,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/vehicles', [VehicleController::class, 'store'])->name('vehicles.store');
         Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])->name('vehicles.edit');
         Route::put('/vehicles/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
+        Route::get('/vehicles/{vehicle}/seats', [VehicleSeatController::class, 'index'])->name('vehicles.seats');
+        Route::patch('/vehicles/{vehicle}/seats/{seat}', [VehicleSeatController::class, 'update'])->name('vehicles.seats.update');
+
+        // Rekap Data Pelanggan
+        Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
 
         // Master Data: Rute
         Route::get('/routes', [RouteController::class, 'index'])->name('routes.index');

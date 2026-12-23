@@ -40,7 +40,10 @@
                         </td>
                         <td class="px-5 py-3 font-medium">Rp {{ number_format($vehicle->base_price, 0, ',', '.') }}</td>
                         <td class="px-5 py-3 uppercase text-xs font-semibold">{{ $vehicle->status }}</td>
-                        <td class="px-5 py-3 text-right">
+                        <td class="px-5 py-3 text-right space-x-3 whitespace-nowrap">
+                            @if ($vehicle->vehicle_type === 'bus')
+                                <a href="{{ route('admin.vehicles.seats', $vehicle) }}" class="text-xs font-semibold text-slate-700 hover:underline">Kelola Kursi</a>
+                            @endif
                             <a href="{{ route('admin.vehicles.edit', $vehicle) }}" class="text-xs font-semibold text-indigo-600 hover:underline">Edit</a>
                         </td>
                     </tr>
