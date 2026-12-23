@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'JavaTekno Rental - Mobil & Bus')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if (config('services.turnstile.site_key') && config('services.turnstile.secret_key'))
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    @endif
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30">

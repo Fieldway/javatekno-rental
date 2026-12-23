@@ -37,12 +37,19 @@
                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">{{ old('notes') }}</textarea>
     </div>
 
-    <div class="rounded-lg bg-slate-50 border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-            <p class="text-xs font-semibold text-slate-500 uppercase">Verifikasi Anti-Bot</p>
-            <p class="text-sm text-slate-800 mt-0.5">Berapa hasil dari <strong>{{ $captchaQuestion }}</strong> ?</p>
+    @if (config('services.turnstile.site_key') && config('services.turnstile.secret_key'))
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-4">
+            <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Verifikasi Anti-Bot (Cloudflare Turnstile)</p>
+            <div class="cf-turnstile" data-sitekey="{{ config('services.turnstile.site_key') }}"></div>
         </div>
-        <input type="number" name="captcha_answer" required placeholder="Jawaban"
-               class="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-    </div>
+    @else
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase">Verifikasi Anti-Bot</p>
+                <p class="text-sm text-slate-800 mt-0.5">Berapa hasil dari <strong>{{ $captchaQuestion }}</strong> ?</p>
+            </div>
+            <input type="number" name="captcha_answer" required placeholder="Jawaban"
+                   class="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+        </div>
+    @endif
 </div>

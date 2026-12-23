@@ -13,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -35,7 +36,8 @@ class BookingController extends Controller
             'customer_email' => ['nullable', 'email', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', 'in:manual_transfer'],
-            'captcha_answer' => ['required', 'integer'],
+            'captcha_answer' => [$this->turnstileEnabled() ? 'nullable' : 'required', 'integer'],
+            'cf-turnstile-response' => [$this->turnstileEnabled() ? 'required' : 'nullable', 'string'],
         ];
 
         if ($vehicle->vehicle_type === 'bus') {
@@ -57,12 +59,21 @@ class BookingController extends Controller
             'seat_ids.required' => 'Pilih minimal 1 kursi bus terlebih dahulu.',
         ]);
 
-        // Verifikasi jawaban CAPTCHA session
-        $expectedCaptcha = (int) $request->session()->pull('booking_captcha_answer', -1);
-        if ((int) $validated['captcha_answer'] !== $expectedCaptcha) {
-            return back()
-                ->withInput()
-                ->withErrors(['captcha_answer' => 'Jawaban verifikasi anti-bot salah. Silakan coba lagi.']);
+        // Verifikasi anti-bot: Cloudflare Turnstile (jika dikonfigurasi di .env) atau fallback Math CAPTCHA session
+        if ($this->turnstileEnabled()) {
+            $token = $validated['cf-turnstile-response'] ?? '';
+            if (!$this->verifyTurnstile($token, $request->ip())) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['cf-turnstile-response' => 'Verifikasi Cloudflare Turnstile gagal atau kedaluwarsa. Silakan coba lagi.']);
+            }
+        } else {
+            $expectedCaptcha = (int) $request->session()->pull('booking_captcha_answer', -1);
+            if ((int) ($validated['captcha_answer'] ?? -2) !== $expectedCaptcha) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['captcha_answer' => 'Jawaban verifikasi anti-bot salah. Silakan coba lagi.']);
+            }
         }
 
         // Normalisasi nomor WA ke format 628...
@@ -364,5 +375,32 @@ class BookingController extends Controller
             return '****';
         }
         return substr($ktp, 0, 4) . str_repeat('*', max(strlen($ktp) - 8, 4)) . substr($ktp, -4);
+    }
+
+    private function turnstileEnabled(): bool
+    {
+        return !empty(config('services.turnstile.site_key'))
+            && !empty(config('services.turnstile.secret_key'));
+    }
+
+    private function verifyTurnstile(string $token, ?string $ip): bool
+    {
+        if ($token === '') {
+            return false;
+        }
+
+        try {
+            $response = Http::asForm()
+                ->timeout(10)
+                ->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                    'secret' => config('services.turnstile.secret_key'),
+                    'response' => $token,
+                    'remoteip' => $ip,
+                ]);
+
+            return $response->successful() && (bool) $response->json('success', false);
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 }
