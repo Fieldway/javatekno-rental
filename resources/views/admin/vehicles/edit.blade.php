@@ -3,6 +3,11 @@
 @section('title', 'Edit Kendaraan')
 
 @section('content')
+    @php
+        $isUrl = $vehicle->photo_path && \Illuminate\Support\Str::startsWith($vehicle->photo_path, ['http://', 'https://']);
+        $previewUrl = $vehicle->photo_path ? ($isUrl ? $vehicle->photo_path : asset('storage/' . $vehicle->photo_path)) : null;
+    @endphp
+
     <a href="{{ route('admin.vehicles.index') }}" class="text-sm text-indigo-600 hover:underline">&larr; Kembali</a>
     <h1 class="text-2xl font-bold text-slate-900 mt-2 mb-6">Edit: {{ $vehicle->name }}</h1>
 
@@ -52,9 +57,23 @@
                 <input type="text" name="facilities" value="{{ old('facilities', implode(', ', $vehicle->facilities ?? [])) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
             </div>
 
-            <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Ganti Foto (opsional)</label>
-                <input type="file" name="photo" accept="image/*" class="block w-full text-xs text-slate-600">
+            <div class="rounded-lg bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <p class="text-xs font-semibold uppercase text-slate-500">Foto Kendaraan (kosongkan jika tidak ingin mengganti)</p>
+
+                @if ($previewUrl)
+                    <img src="{{ $previewUrl }}" alt="{{ $vehicle->name }}" class="h-36 rounded-lg border border-slate-200 object-cover">
+                @endif
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Opsi A: Upload File Gambar Baru (JPG/PNG/WEBP, maks 2 MB)</label>
+                    <input type="file" name="photo" accept="image/*" class="block w-full text-xs text-slate-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Opsi B: Ganti dengan Link / URL Gambar</label>
+                    <input type="url" name="photo_url" value="{{ old('photo_url', $isUrl ? $vehicle->photo_path : '') }}"
+                           placeholder="https://example.com/gambar-mobil.jpg"
+                           class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                </div>
             </div>
 
             <div>

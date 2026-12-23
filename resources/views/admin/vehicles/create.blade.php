@@ -48,18 +48,25 @@
                 <input type="text" name="facilities" value="{{ old('facilities') }}" placeholder="AC, WiFi, USB Charger" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
+                <select name="status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="available">Available</option>
+                    <option value="maintenance">Maintenance</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </div>
+
+            <div class="rounded-lg bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <p class="text-xs font-semibold uppercase text-slate-500">Foto Kendaraan (pilih salah satu)</p>
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
-                    <select name="status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                        <option value="available">Available</option>
-                        <option value="maintenance">Maintenance</option>
-                        <option value="inactive">Inactive</option>
-                    </select>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Opsi A: Upload File Gambar (JPG/PNG/WEBP, maks 2 MB)</label>
+                    <input type="file" name="photo" accept="image/*" class="block w-full text-xs text-slate-600">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Foto Kendaraan (opsional)</label>
-                    <input type="file" name="photo" accept="image/*" class="block w-full text-xs text-slate-600">
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Opsi B: Tempel Link / URL Gambar</label>
+                    <input type="url" name="photo_url" value="{{ old('photo_url') }}" placeholder="https://example.com/gambar-mobil.jpg"
+                           class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                 </div>
             </div>
 

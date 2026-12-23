@@ -45,11 +45,16 @@ class VehicleController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', 'in:available,maintenance,inactive'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo_url' => ['nullable', 'url', 'max:1000'],
         ]);
 
-        $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('vehicles', 'public')
-            : null;
+        // Prioritaskan file upload jika keduanya diisi; jika tidak, pakai URL gambar
+        $photoPath = null;
+        if ($request->hasFile('photo')) {
+            $photoPath = $request->file('photo')->store('vehicles', 'public');
+        } elseif (!empty($validated['photo_url'])) {
+            $photoPath = trim($validated['photo_url']);
+        }
 
         $facilities = !empty($validated['facilities'])
             ? array_values(array_filter(array_map('trim', explode(',', $validated['facilities']))))
@@ -70,7 +75,6 @@ class VehicleController extends Controller
                 'status' => $validated['status'],
             ]);
 
-            // Otomatis generate konfigurasi kursi 2-2 (A, B, C, D) jika tipe bus
             if ($vehicle->vehicle_type === 'bus') {
                 $this->generateBusSeats($vehicle, (int) $validated['capacity']);
             }
@@ -97,14 +101,22 @@ class VehicleController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', 'in:available,maintenance,inactive'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo_url' => ['nullable', 'url', 'max:1000'],
         ]);
 
         $photoPath = $vehicle->photo_path;
+
         if ($request->hasFile('photo')) {
-            if ($photoPath) {
+            // Hapus file lokal lama jika sebelumnya berupa file upload (bukan URL)
+            if ($photoPath && !Str::startsWith($photoPath, ['http://', 'https://'])) {
                 Storage::disk('public')->delete($photoPath);
             }
             $photoPath = $request->file('photo')->store('vehicles', 'public');
+        } elseif (!empty($validated['photo_url'])) {
+            if ($photoPath && !Str::startsWith($photoPath, ['http://', 'https://'])) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            $photoPath = trim($validated['photo_url']);
         }
 
         $facilities = !empty($validated['facilities'])
