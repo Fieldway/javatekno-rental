@@ -10,10 +10,28 @@ use Illuminate\View\View;
 
 class RouteController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $routes = TravelRoute::withCount('schedules')->orderBy('origin')->orderBy('destination')->get();
-        return view('admin.routes.index', compact('routes'));
+        $searchBy = $request->query('search_by', 'vehicle');
+        $q = trim((string) $request->query('q', ''));
+
+        $routes = TravelRoute::withCount('schedules')
+            ->with(['schedules.vehicle'])
+            ->when($q !== '', function ($query) use ($q, $searchBy) {
+                $like = '%' . $q . '%';
+                if ($searchBy === 'origin') {
+                    $query->where('origin', 'ilike', $like);
+                } elseif ($searchBy === 'destination') {
+                    $query->where('destination', 'ilike', $like);
+                } else {
+                    $query->whereHas('schedules.vehicle', fn ($sub) => $sub->where('name', 'ilike', $like));
+                }
+            })
+            ->orderBy('origin')
+            ->orderBy('destination')
+            ->get();
+
+        return view('admin.routes.index', compact('routes', 'searchBy', 'q'));
     }
 
     public function store(Request $request): RedirectResponse

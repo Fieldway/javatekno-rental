@@ -12,16 +12,29 @@ use Illuminate\View\View;
 
 class ScheduleController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $searchBy = $request->query('search_by', 'vehicle');
+        $q = trim((string) $request->query('q', ''));
+        $status = $request->query('status');
+
         $schedules = Schedule::with(['vehicle', 'route'])
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($q !== '', function ($query) use ($q, $searchBy) {
+                $like = '%' . $q . '%';
+                if ($searchBy === 'route') {
+                    $query->whereHas('route', fn ($sub) => $sub->where('origin', 'ilike', $like)->orWhere('destination', 'ilike', $like));
+                } else {
+                    $query->whereHas('vehicle', fn ($sub) => $sub->where('name', 'ilike', $like));
+                }
+            })
             ->orderByDesc('departure_at')
             ->get();
 
         $buses = Vehicle::where('vehicle_type', 'bus')->where('status', 'available')->orderBy('name')->get();
         $routes = TravelRoute::where('is_active', true)->orderBy('origin')->get();
 
-        return view('admin.schedules.index', compact('schedules', 'buses', 'routes'));
+        return view('admin.schedules.index', compact('schedules', 'buses', 'routes', 'searchBy', 'q', 'status'));
     }
 
     public function store(Request $request): RedirectResponse

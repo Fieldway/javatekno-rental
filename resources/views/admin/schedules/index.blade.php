@@ -44,39 +44,71 @@
             </form>
         </div>
 
-        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-            <table class="w-full text-sm text-left">
-                <thead class="bg-slate-50 text-xs uppercase text-slate-500">
-                    <tr>
-                        <th class="px-5 py-3">Bus</th>
-                        <th class="px-5 py-3">Rute</th>
-                        <th class="px-5 py-3">Berangkat</th>
-                        <th class="px-5 py-3">Harga</th>
-                        <th class="px-5 py-3">Status</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @foreach ($schedules as $schedule)
+        <div class="lg:col-span-2 space-y-4">
+            <form method="GET" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-2 items-end">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Status</label>
+                    <select name="status" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                        <option value="">Semua</option>
+                        @foreach (['scheduled', 'departed', 'completed', 'cancelled'] as $st)
+                            <option value="{{ $st }}" {{ $status === $st ? 'selected' : '' }}>{{ strtoupper($st) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Cari Berdasarkan</label>
+                    <select name="search_by" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                        <option value="vehicle" {{ $searchBy === 'vehicle' ? 'selected' : '' }}>Nama Bus</option>
+                        <option value="route" {{ $searchBy === 'route' ? 'selected' : '' }}>Rute</option>
+                    </select>
+                </div>
+                <div class="flex-1 min-w-[140px]">
+                    <label class="block text-xs text-slate-500 mb-1">Kata Kunci</label>
+                    <input type="text" name="q" value="{{ $q }}" placeholder="Ketik pencarian..."
+                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Filter</button>
+                <a href="{{ route('admin.schedules.index') }}" class="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 text-xs">Reset</a>
+            </form>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                         <tr>
-                            <td class="px-5 py-3 font-medium">{{ $schedule->vehicle->name }}</td>
-                            <td class="px-5 py-3">{{ $schedule->route->origin }} &rarr; {{ $schedule->route->destination }}</td>
-                            <td class="px-5 py-3 text-xs">{{ $schedule->departure_at->format('d M Y, H:i') }}</td>
-                            <td class="px-5 py-3 font-medium">Rp {{ number_format($schedule->price_per_seat, 0, ',', '.') }}</td>
-                            <td class="px-5 py-3">
-                                <form action="{{ route('admin.schedules.status', $schedule) }}" method="POST" class="flex gap-1">
-                                    @csrf
-                                    @method('PATCH')
-                                    <select name="status" onchange="this.form.submit()" class="rounded border border-slate-300 px-2 py-1 text-xs">
-                                        @foreach (['scheduled', 'departed', 'completed', 'cancelled'] as $st)
-                                            <option value="{{ $st }}" {{ $schedule->status === $st ? 'selected' : '' }}>{{ strtoupper($st) }}</option>
-                                        @endforeach
-                                    </select>
-                                </form>
-                            </td>
+                            <th class="px-5 py-3">Bus</th>
+                            <th class="px-5 py-3">Rute</th>
+                            <th class="px-5 py-3">Berangkat</th>
+                            <th class="px-5 py-3">Harga</th>
+                            <th class="px-5 py-3">Status</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($schedules as $schedule)
+                            <tr>
+                                <td class="px-5 py-3 font-medium">{{ $schedule->vehicle->name }}</td>
+                                <td class="px-5 py-3">{{ $schedule->route->origin }} &rarr; {{ $schedule->route->destination }}</td>
+                                <td class="px-5 py-3 text-xs">{{ $schedule->departure_at->format('d M Y, H:i') }}</td>
+                                <td class="px-5 py-3 font-medium">Rp {{ number_format($schedule->price_per_seat, 0, ',', '.') }}</td>
+                                <td class="px-5 py-3">
+                                    <form action="{{ route('admin.schedules.status', $schedule) }}" method="POST">
+                                        @csrf
+                                        @method('PATCH')
+                                        <select name="status" onchange="this.form.submit()" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                                            @foreach (['scheduled', 'departed', 'completed', 'cancelled'] as $st)
+                                                <option value="{{ $st }}" {{ $schedule->status === $st ? 'selected' : '' }}>{{ strtoupper($st) }}</option>
+                                            @endforeach
+                                        </select>
+                                    </form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="px-5 py-8 text-center text-slate-500">Tidak ada jadwal sesuai filter.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 @endsection

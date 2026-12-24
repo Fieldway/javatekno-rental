@@ -3,7 +3,7 @@
 @section('title', 'Katalog Mobil & Bus - JavaTekno Rental')
 
 @section('content')
-    <section class="mb-8 rounded-2xl bg-gradient-to-r from-indigo-700 to-blue-600 text-white p-8 shadow-sm">
+    <section class="mb-6 rounded-2xl bg-gradient-to-r from-indigo-700 to-blue-600 text-white p-8 shadow-sm">
         <h1 class="text-2xl sm:text-3xl font-bold mb-2">Sewa Mobil & Tiket Bus Online</h1>
         <p class="text-indigo-100 max-w-2xl text-sm sm:text-base">
             Pilih kendaraan favoritmu, tentukan tanggal atau jadwal & kursi bus, lalu pesan langsung tanpa perlu membuat akun.
@@ -12,7 +12,7 @@
         <div class="mt-6 flex flex-wrap gap-2">
             <a href="{{ route('vehicles.index') }}"
                class="px-4 py-2 rounded-lg text-sm font-medium transition {{ !$activeType ? 'bg-white text-indigo-700' : 'bg-indigo-600/60 text-white hover:bg-indigo-500' }}">
-                Semua ({{ $vehicles->count() }})
+                Semua Armada
             </a>
             <a href="{{ route('vehicles.index', ['type' => 'car']) }}"
                class="px-4 py-2 rounded-lg text-sm font-medium transition {{ $activeType === 'car' ? 'bg-white text-indigo-700' : 'bg-indigo-600/60 text-white hover:bg-indigo-500' }}">
@@ -25,9 +25,54 @@
         </div>
     </section>
 
+    <form method="GET" action="{{ route('vehicles.index') }}" class="mb-6 bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-slate-500 mb-1">Tipe</label>
+                <select name="type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="">Semua</option>
+                    <option value="car" {{ $activeType === 'car' ? 'selected' : '' }}>Mobil</option>
+                    <option value="bus" {{ $activeType === 'bus' ? 'selected' : '' }}>Bus</option>
+                </select>
+            </div>
+            <div class="sm:col-span-3">
+                <label class="block text-xs font-medium text-slate-500 mb-1">Kategori</label>
+                <select name="category_id" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="">Semua Kategori</option>
+                    @foreach ($categories as $cat)
+                        <option value="{{ $cat->id }}" {{ (string) $activeCategoryId === (string) $cat->id ? 'selected' : '' }}>
+                            {{ $cat->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-slate-500 mb-1">Cari Berdasarkan</label>
+                <select name="search_by" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="name" {{ $searchBy === 'name' ? 'selected' : '' }}>Nama</option>
+                    <option value="category" {{ $searchBy === 'category' ? 'selected' : '' }}>Kategori</option>
+                    <option value="plate" {{ $searchBy === 'plate' ? 'selected' : '' }}>Plat Nomor</option>
+                </select>
+            </div>
+            <div class="sm:col-span-3">
+                <label class="block text-xs font-medium text-slate-500 mb-1">Kata Kunci</label>
+                <input type="text" name="q" value="{{ $searchQuery }}" placeholder="Ketik pencarian..."
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+            </div>
+            <div class="sm:col-span-2 flex gap-2">
+                <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">
+                    Filter
+                </button>
+                <a href="{{ route('vehicles.index') }}" class="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm">
+                    Reset
+                </a>
+            </div>
+        </div>
+    </form>
+
     @if ($vehicles->isEmpty())
         <div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500">
-            Belum ada kendaraan tersedia pada kategori ini.
+            Tidak ada kendaraan yang cocok dengan filter pencarian.
         </div>
     @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

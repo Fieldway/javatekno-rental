@@ -14,11 +14,26 @@ class CatalogController extends Controller
     public function index(Request $request): View
     {
         $type = $request->query('type');
-        $categories = ServiceCategory::where('is_active', true)->get();
+        $categoryId = $request->query('category_id');
+        $searchBy = $request->query('search_by', 'name');
+        $q = trim((string) $request->query('q', ''));
+
+        $categories = ServiceCategory::where('is_active', true)->orderBy('name')->get();
 
         $vehicles = Vehicle::with('serviceCategory')
             ->where('status', 'available')
-            ->when(in_array($type, ['car', 'bus'], true), fn ($q) => $q->where('vehicle_type', $type))
+            ->when(in_array($type, ['car', 'bus'], true), fn ($query) => $query->where('vehicle_type', $type))
+            ->when($categoryId, fn ($query) => $query->where('service_category_id', (int) $categoryId))
+            ->when($q !== '', function ($query) use ($q, $searchBy) {
+                $like = '%' . $q . '%';
+                if ($searchBy === 'category') {
+                    $query->whereHas('serviceCategory', fn ($sub) => $sub->where('name', 'ilike', $like));
+                } elseif ($searchBy === 'plate') {
+                    $query->where('plate_number', 'ilike', $like);
+                } else {
+                    $query->where('name', 'ilike', $like);
+                }
+            })
             ->orderBy('vehicle_type')
             ->orderBy('name')
             ->get();
@@ -27,6 +42,9 @@ class CatalogController extends Controller
             'categories' => $categories,
             'vehicles' => $vehicles,
             'activeType' => $type,
+            'activeCategoryId' => $categoryId,
+            'searchBy' => $searchBy,
+            'searchQuery' => $q,
         ]);
     }
 
@@ -64,7 +82,6 @@ class CatalogController extends Controller
             }
         }
 
-        // Anti-bot Math CAPTCHA sederhana berbasis session (berfungsi langsung tanpa API key)
         $numA = random_int(2, 9);
         $numB = random_int(1, 9);
         $request->session()->put('booking_captcha_answer', $numA + $numB);

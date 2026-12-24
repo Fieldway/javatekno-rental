@@ -15,15 +15,36 @@ use Illuminate\View\View;
 
 class VehicleController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $searchBy = $request->query('search_by', 'name');
+        $q = trim((string) $request->query('q', ''));
+        $categoryId = $request->query('category_id');
+        $type = $request->query('type');
+        $status = $request->query('status');
+
+        $categories = ServiceCategory::orderBy('name')->get();
+
         $vehicles = Vehicle::with('serviceCategory')
             ->withCount('seats')
+            ->when(in_array($type, ['car', 'bus'], true), fn ($query) => $query->where('vehicle_type', $type))
+            ->when($categoryId, fn ($query) => $query->where('service_category_id', (int) $categoryId))
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($q !== '', function ($query) use ($q, $searchBy) {
+                $like = '%' . $q . '%';
+                if ($searchBy === 'plate') {
+                    $query->where('plate_number', 'ilike', $like);
+                } elseif ($searchBy === 'category') {
+                    $query->whereHas('serviceCategory', fn ($sub) => $sub->where('name', 'ilike', $like));
+                } else {
+                    $query->where('name', 'ilike', $like);
+                }
+            })
             ->orderBy('vehicle_type')
             ->orderBy('name')
             ->get();
 
-        return view('admin.vehicles.index', compact('vehicles'));
+        return view('admin.vehicles.index', compact('vehicles', 'categories', 'searchBy', 'q', 'categoryId', 'type', 'status'));
     }
 
     public function create(): View
@@ -48,7 +69,6 @@ class VehicleController extends Controller
             'photo_url' => ['nullable', 'url', 'max:1000'],
         ]);
 
-        // Prioritaskan file upload jika keduanya diisi; jika tidak, pakai URL gambar
         $photoPath = null;
         if ($request->hasFile('photo')) {
             $photoPath = $request->file('photo')->store('vehicles', 'public');
@@ -107,7 +127,6 @@ class VehicleController extends Controller
         $photoPath = $vehicle->photo_path;
 
         if ($request->hasFile('photo')) {
-            // Hapus file lokal lama jika sebelumnya berupa file upload (bukan URL)
             if ($photoPath && !Str::startsWith($photoPath, ['http://', 'https://'])) {
                 Storage::disk('public')->delete($photoPath);
             }

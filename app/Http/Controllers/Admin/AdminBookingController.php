@@ -15,9 +15,23 @@ class AdminBookingController extends Controller
     public function index(Request $request): View
     {
         $status = $request->query('status');
+        $searchBy = $request->query('search_by', 'booking_code');
+        $q = trim((string) $request->query('q', ''));
 
         $bookings = Booking::with(['vehicle', 'schedule.route', 'latestPayment'])
-            ->when($status, fn ($q) => $q->where('booking_status', $status))
+            ->when($status, fn ($query) => $query->where('booking_status', $status))
+            ->when($q !== '', function ($query) use ($q, $searchBy) {
+                $like = '%' . $q . '%';
+                if ($searchBy === 'customer_name') {
+                    $query->where('customer_name', 'ilike', $like);
+                } elseif ($searchBy === 'customer_whatsapp') {
+                    $query->where('customer_whatsapp', 'like', $like);
+                } elseif ($searchBy === 'vehicle') {
+                    $query->whereHas('vehicle', fn ($sub) => $sub->where('name', 'ilike', $like));
+                } else {
+                    $query->where('booking_code', 'ilike', $like);
+                }
+            })
             ->latest()
             ->paginate(15)
             ->withQueryString();
@@ -25,6 +39,8 @@ class AdminBookingController extends Controller
         return view('admin.bookings.index', [
             'bookings' => $bookings,
             'activeStatus' => $status,
+            'searchBy' => $searchBy,
+            'q' => $q,
         ]);
     }
 
@@ -34,7 +50,6 @@ class AdminBookingController extends Controller
 
         $templates = WhatsappTemplate::where('is_active', true)->get();
 
-        // Siapkan data pengganti placeholder template WhatsApp
         $waData = [
             'nama' => $booking->customer_name,
             'kode_booking' => $booking->booking_code,
@@ -59,9 +74,6 @@ class AdminBookingController extends Controller
         ]);
     }
 
-    /**
-     * Verifikasi pembayaran manual & konfirmasi pesanan.
-     */
     public function verifyPayment(Request $request, Booking $booking): RedirectResponse
     {
         $payment = $booking->latestPayment;
@@ -85,9 +97,6 @@ class AdminBookingController extends Controller
         return back()->with('success', 'Pembayaran terverifikasi dan pesanan resmi dikonfirmasi!');
     }
 
-    /**
-     * Tolak pesanan & otomatis buka kembali kursi bus jika ada.
-     */
     public function reject(Request $request, Booking $booking): RedirectResponse
     {
         $validated = $request->validate([
@@ -111,16 +120,12 @@ class AdminBookingController extends Controller
                 'admin_notes' => $validated['rejection_reason'],
             ]);
 
-            // Bebaskan kursi bus agar bisa dipilih pelanggan lain (partial unique index PostgreSQL)
             $booking->bookingSeats()->update(['is_active' => false]);
         });
 
         return back()->with('success', 'Pesanan ditolak dan kursi bus (jika ada) sudah dibuka kembali.');
     }
 
-    /**
-     * Ubah status perjalanan/penyewaan (ongoing, completed, cancelled).
-     */
     public function updateStatus(Request $request, Booking $booking): RedirectResponse
     {
         $validated = $request->validate([
