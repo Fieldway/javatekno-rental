@@ -37,6 +37,26 @@
                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">{{ old('notes') }}</textarea>
     </div>
 
+
+    <div class="pt-2">
+        <p class="text-sm font-semibold text-slate-800 mb-2">Pilih Metode Pembayaran *</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            @foreach (config('payment.methods') as $key => $method)
+                <label class="flex items-start gap-2.5 rounded-lg border border-slate-300 bg-white p-3 cursor-pointer hover:border-indigo-400 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
+                    <input type="radio" name="payment_method" value="{{ $key }}"
+                           class="mt-0.5 accent-indigo-600"
+                           {{ old('payment_method', 'bca_transfer') === $key ? 'checked' : '' }} required>
+                    <span class="text-xs">
+                        <span class="block font-semibold text-slate-900">{{ $method['label'] }}</span>
+                        <span class="block text-slate-500 mt-0.5">
+                            {{ $method['type'] === 'qris' ? 'Scan QR dari e-wallet / m-banking' : 'Transfer ke rekening ' . $method['short'] }}
+                        </span>
+                    </span>
+                </label>
+            @endforeach
+        </div>
+    </div>
+
     @if (config('services.turnstile.site_key') && config('services.turnstile.secret_key'))
         <div class="rounded-lg bg-slate-50 border border-slate-200 p-4">
             <p class="text-xs font-semibold text-slate-500 uppercase mb-2">Verifikasi Anti-Bot (Cloudflare Turnstile)</p>

@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -35,7 +36,7 @@ class BookingController extends Controller
             'customer_whatsapp' => ['required', 'regex:/^(08|628|\+628)[0-9]{7,13}$/'],
             'customer_email' => ['nullable', 'email', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
-            'payment_method' => ['required', 'in:manual_transfer'],
+            'payment_method' => ['required', Rule::in(array_keys(config('payment.methods')))],
             'captcha_answer' => [$this->turnstileEnabled() ? 'nullable' : 'required', 'integer'],
             'cf-turnstile-response' => [$this->turnstileEnabled() ? 'required' : 'nullable', 'string'],
         ];
@@ -235,10 +236,45 @@ class BookingController extends Controller
 
         $booking->load(['vehicle', 'schedule.route', 'bookingSeats.vehicleSeat', 'latestPayment']);
 
+        $paymentMethods = config('payment.methods');
+        $activeMethodKey = $booking->latestPayment->payment_method ?? 'bca_transfer';
+        $activeMethod = $paymentMethods[$activeMethodKey] ?? reset($paymentMethods);
+
         return view('bookings.payment', [
             'booking' => $booking,
             'maskedKtp' => $this->maskKtp($booking->customer_ktp),
+            'paymentMethods' => $paymentMethods,
+            'activeMethodKey' => $activeMethodKey,
+            'activeMethod' => $activeMethod,
         ]);
+    }
+
+
+    /**
+     * Mengganti metode pembayaran (sebelum pembayaran diverifikasi admin).
+     */
+    public function changePaymentMethod(Request $request, Booking $booking): RedirectResponse
+    {
+        if (!$this->isBookingAuthorized($request, $booking)) {
+            abort(403, 'Akses ditolak. Verifikasi pesanan Anda terlebih dahulu.');
+        }
+
+        $validated = $request->validate([
+            'payment_method' => ['required', Rule::in(array_keys(config('payment.methods')))],
+        ]);
+
+        $payment = $booking->latestPayment;
+        abort_if(!$payment, 404);
+
+        if ($payment->payment_status === 'verified') {
+            return back()->with('success', 'Pembayaran sudah diverifikasi, metode tidak dapat diubah.');
+        }
+
+        $payment->update([
+            'payment_method' => $validated['payment_method'],
+        ]);
+
+        return back()->with('success', 'Metode pembayaran berhasil diubah.');
     }
 
     /**

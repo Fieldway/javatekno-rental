@@ -26,7 +26,6 @@
                         {{ $vehicle->serviceCategory->name ?? strtoupper($vehicle->vehicle_type) }}
                     </span>
                     <h1 class="text-xl font-bold text-slate-900">{{ $vehicle->name }}</h1>
-                    <button type="button" class="tool mt-2" data-copy="{{ url()->current() }}">Salin tautan</button>
                     <p class="text-sm text-slate-500 mt-1">Plat: {{ $vehicle->plate_number }} &bull; Kapasitas {{ $vehicle->capacity }} {{ $vehicle->vehicle_type === 'bus' ? 'kursi' : 'orang' }}</p>
 
                     @if ($vehicle->description)
@@ -87,7 +86,6 @@
                                 @csrf
                                 <input type="hidden" name="vehicle_id" value="{{ $vehicle->id }}">
                                 <input type="hidden" name="schedule_id" value="{{ $selectedSchedule->id }}">
-                                <input type="hidden" name="payment_method" value="manual_transfer">
 
                                 <div>
                                     <h2 class="text-lg font-bold text-slate-900 mb-1">2. Pilih Nomor Kursi</h2>
@@ -144,7 +142,6 @@
                     <form action="{{ route('bookings.store') }}" method="POST" class="space-y-6">
                         @csrf
                         <input type="hidden" name="vehicle_id" value="{{ $vehicle->id }}">
-                        <input type="hidden" name="payment_method" value="manual_transfer">
 
                         <div>
                             <h2 class="text-lg font-bold text-slate-900 mb-1">1. Pilih Tanggal Sewa & Lokasi</h2>

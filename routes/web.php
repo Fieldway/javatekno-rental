@@ -32,6 +32,9 @@ Route::get('/bookings/{booking:booking_code}/payment', [BookingController::class
 Route::post('/bookings/{booking:booking_code}/payment', [BookingController::class, 'uploadProof'])
     ->middleware('throttle:10,1')
     ->name('bookings.upload-proof');
+Route::patch('/bookings/{booking:booking_code}/payment-method', [BookingController::class, 'changePaymentMethod'])
+    ->middleware('throttle:20,1')
+    ->name('bookings.change-method');
 Route::get('/bookings/{booking:booking_code}/ticket', [BookingController::class, 'showTicket'])
     ->name('bookings.ticket');
 

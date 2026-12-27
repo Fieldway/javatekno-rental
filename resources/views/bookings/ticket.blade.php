@@ -99,7 +99,7 @@
                         <span class="text-indigo-700">Rp {{ number_format($booking->total_amount, 0, ',', '.') }}</span>
                     </div>
                     <p class="text-xs text-slate-500">
-                        Metode: {{ str_replace('_', ' ', strtoupper($payment->payment_method ?? 'manual_transfer')) }}
+                        Metode: {{ config('payment.methods.' . ($payment->payment_method ?? '') . '.label', str_replace('_', ' ', strtoupper($payment->payment_method ?? 'manual_transfer'))) }}
                         @if ($payment && $payment->verified_at)
                             &bull; Diverifikasi: {{ $payment->verified_at->format('d M Y, H:i') }} WIB
                         @endif
