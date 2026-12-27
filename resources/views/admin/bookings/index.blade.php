@@ -9,8 +9,8 @@
     </div>
 
     <form method="GET" class="mb-5 bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-            <div class="sm:col-span-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
+            <div class="xl:col-span-3">
                 <label class="block text-xs text-slate-500 mb-1">Status</label>
                 <select name="status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
                     <option value="">Semua Status</option>
@@ -19,7 +19,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="sm:col-span-3">
+            <div class="xl:col-span-3">
                 <label class="block text-xs text-slate-500 mb-1">Cari Berdasarkan</label>
                 <select name="search_by" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
                     <option value="booking_code" {{ $searchBy === 'booking_code' ? 'selected' : '' }}>Kode Booking</option>
@@ -28,12 +28,12 @@
                     <option value="vehicle" {{ $searchBy === 'vehicle' ? 'selected' : '' }}>Nama Kendaraan</option>
                 </select>
             </div>
-            <div class="sm:col-span-4">
+            <div class="xl:col-span-4">
                 <label class="block text-xs text-slate-500 mb-1">Kata Kunci</label>
                 <input type="text" name="q" value="{{ $q }}" placeholder="Ketik kode / nama..."
                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
             </div>
-            <div class="sm:col-span-2 flex gap-2">
+            <div class="xl:col-span-2 flex gap-2">
                 <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Filter</button>
                 <a href="{{ route('admin.bookings.index') }}" class="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 text-xs">Reset</a>
             </div>

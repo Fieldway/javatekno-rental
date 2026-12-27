@@ -5,7 +5,7 @@
 @section('content')
     <h1 class="text-2xl font-bold text-slate-900 mb-6">Rute & Lokasi Tujuan</h1>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm h-fit">
             <h2 class="font-bold text-slate-900 mb-4">Tambah Rute</h2>
             <form action="{{ route('admin.routes.store') }}" method="POST" class="space-y-3">
@@ -34,7 +34,7 @@
             </form>
         </div>
 
-        <div class="lg:col-span-2 space-y-4">
+        <div class="xl:col-span-2 space-y-4">
             <form method="GET" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-2 items-end">
                 <div>
                     <label class="block text-xs text-slate-500 mb-1">Filter Berdasarkan</label>

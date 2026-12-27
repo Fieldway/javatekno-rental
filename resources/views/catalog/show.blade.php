@@ -26,6 +26,7 @@
                         {{ $vehicle->serviceCategory->name ?? strtoupper($vehicle->vehicle_type) }}
                     </span>
                     <h1 class="text-xl font-bold text-slate-900">{{ $vehicle->name }}</h1>
+                    <button type="button" class="tool mt-2" data-copy="{{ url()->current() }}">Salin tautan</button>
                     <p class="text-sm text-slate-500 mt-1">Plat: {{ $vehicle->plate_number }} &bull; Kapasitas {{ $vehicle->capacity }} {{ $vehicle->vehicle_type === 'bus' ? 'kursi' : 'orang' }}</p>
 
                     @if ($vehicle->description)

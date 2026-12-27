@@ -16,11 +16,20 @@
     @endphp
 
     <div class="max-w-3xl mx-auto space-y-6">
+        @php $status = $payment->payment_status ?? 'pending'; $now = ['waiting_verification' => 2, 'verified' => 3][$status] ?? 1; @endphp
+        @if ($status !== 'expired')
+            <ol class="flex gap-2" aria-label="Tahap pemesanan">
+                @foreach (['Dipesan', 'Bayar', 'Verifikasi', 'E-tiket'] as $step)
+                    <li class="step {{ $loop->index <= $now ? 'done' : '' }}">{{ $step }}</li>
+                @endforeach
+            </ol>
+        @endif
         <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                 <div>
                     <p class="text-xs uppercase tracking-wide text-slate-500">Kode Booking Anda</p>
                     <h1 class="text-2xl font-bold text-indigo-700 font-mono">{{ $booking->booking_code }}</h1>
+                    <button type="button" class="tool mt-2" data-copy="{{ $booking->booking_code }}">Salin kode</button>
                 </div>
                 <span class="self-start text-xs font-semibold px-3 py-1.5 rounded-full {{ $badge[1] }}">
                     {{ $badge[0] }}
@@ -62,7 +71,7 @@
 
             <div class="rounded-lg bg-slate-50 border border-slate-200 p-4 text-sm">
                 <p class="font-semibold text-slate-900 mb-1">Instruksi Transfer (Mode Simulasi)</p>
-                <p class="text-slate-600">Bank BCA: <strong>1234-5678-9012</strong> a.n. JavaTekno Rental</p>
+                <p class="text-slate-600">Bank BCA: <strong>1234-5678-9012</strong> a.n. JavaTekno Rental <button type="button" class="tool ml-2" data-copy="123456789012">Salin rekening</button></p>
                 <p class="text-xs text-slate-500 mt-1">
                     Simpan kode booking <strong>{{ $booking->booking_code }}</strong> dan 4 digit terakhir WA Anda (<strong>{{ substr($booking->customer_whatsapp, -4) }}</strong>) untuk mengecek status kapan saja.
                 </p>

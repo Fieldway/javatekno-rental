@@ -11,8 +11,8 @@
     </div>
 
     <form method="GET" class="mb-5 bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-            <div class="sm:col-span-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
+            <div class="xl:col-span-2">
                 <label class="block text-xs text-slate-500 mb-1">Tipe</label>
                 <select name="type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
                     <option value="">Semua</option>
@@ -20,7 +20,7 @@
                     <option value="bus" {{ $type === 'bus' ? 'selected' : '' }}>Bus</option>
                 </select>
             </div>
-            <div class="sm:col-span-2">
+            <div class="xl:col-span-2">
                 <label class="block text-xs text-slate-500 mb-1">Kategori</label>
                 <select name="category_id" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
                     <option value="">Semua</option>
@@ -31,7 +31,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="sm:col-span-2">
+            <div class="xl:col-span-2">
                 <label class="block text-xs text-slate-500 mb-1">Status</label>
                 <select name="status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
                     <option value="">Semua</option>
@@ -40,7 +40,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="sm:col-span-2">
+            <div class="xl:col-span-2">
                 <label class="block text-xs text-slate-500 mb-1">Cari Berdasarkan</label>
                 <select name="search_by" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
                     <option value="name" {{ $searchBy === 'name' ? 'selected' : '' }}>Nama</option>
@@ -48,12 +48,12 @@
                     <option value="category" {{ $searchBy === 'category' ? 'selected' : '' }}>Kategori</option>
                 </select>
             </div>
-            <div class="sm:col-span-2">
+            <div class="xl:col-span-2">
                 <label class="block text-xs text-slate-500 mb-1">Kata Kunci</label>
                 <input type="text" name="q" value="{{ $q }}" placeholder="Cari..."
                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
             </div>
-            <div class="sm:col-span-2 flex gap-2">
+            <div class="xl:col-span-2 flex gap-2">
                 <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Filter</button>
                 <a href="{{ route('admin.vehicles.index') }}" class="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 text-xs">Reset</a>
             </div>

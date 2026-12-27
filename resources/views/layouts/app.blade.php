@@ -9,19 +9,19 @@
         <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     @endif
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            <a href="{{ route('home') }}" class="flex items-center gap-2 font-bold text-lg text-indigo-700 shrink-0">
-                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm">JT</span>
+<body class="cust min-h-screen bg-slate-50 text-slate-800 flex flex-col">
+    <header class="bg-white border-b border-slate-200 sm:sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <a href="{{ route('home') }}" class="flex items-center gap-2 font-extrabold text-lg text-slate-900 shrink-0">
+                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-marka text-slate-900 text-sm">JT</span>
                 <span>JavaTekno Rental</span>
             </a>
 
-            <nav class="flex items-center gap-4 sm:gap-5 text-sm font-medium text-slate-600">
+            <nav class="hidden sm:flex items-center justify-between sm:justify-end gap-3 sm:gap-6 text-sm font-semibold whitespace-nowrap text-slate-600">
                 <a href="{{ route('vehicles.index') }}" class="hover:text-indigo-600">Armada</a>
-                <a href="{{ route('vehicles.index', ['type' => 'car']) }}" class="hover:text-indigo-600 hidden sm:inline">Mobil</a>
-                <a href="{{ route('vehicles.index', ['type' => 'bus']) }}" class="hover:text-indigo-600 hidden sm:inline">Bus</a>
-                <a href="{{ route('bookings.check') }}" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200">
+                <a href="{{ route('vehicles.index', ['type' => 'car']) }}" class="hover:text-indigo-600">Mobil</a>
+                <a href="{{ route('vehicles.index', ['type' => 'bus']) }}" class="hover:text-indigo-600">Bus</a>
+                <a href="{{ route('bookings.check') }}" class="px-4 py-2 rounded-full bg-indigo-600 text-white hover:bg-indigo-700">
                     Cek Pesanan
                 </a>
             </nav>
@@ -49,12 +49,21 @@
         @yield('content')
     </main>
 
-    <footer class="bg-white border-t border-slate-200 mt-12">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 text-sm text-slate-500 flex flex-col sm:flex-row justify-between gap-2">
+    <footer class="bg-slate-900 mt-12">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 text-sm text-slate-300 flex flex-col sm:flex-row justify-between gap-2">
             <span>&copy; {{ date('Y') }} JavaTekno Rental System.</span>
             <span>Pemesanan mobil & bus online cepat tanpa registrasi.</span>
         </div>
     </footer>
+
+    @php $waNumber = ''; // TODO: isi nomor WA admin, format 628xxxx @endphp
+    <a href="{{ $waNumber ? 'https://wa.me/' . $waNumber : '#' }}" class="fixed right-4 bottom-20 sm:bottom-6 z-40 rounded-full bg-emerald-600 text-white px-5 py-3 text-sm font-bold shadow-md">Bantuan WA</a>
+    <nav aria-label="Menu bawah" class="sm:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-4 bg-white border-t border-slate-200 text-xs font-bold text-center">
+        <a href="{{ route('vehicles.index') }}" class="py-4">Armada</a>
+        <a href="{{ route('vehicles.index', ['type' => 'car']) }}" class="py-4">Mobil</a>
+        <a href="{{ route('vehicles.index', ['type' => 'bus']) }}" class="py-4">Bus</a>
+        <a href="{{ route('bookings.check') }}" class="py-4 bg-marka">Cek Pesanan</a>
+    </nav>
 
     @stack('scripts')
 </body>

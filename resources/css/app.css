@@ -1,9 +1,97 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-indigo-50: #ecf8f6;
+    --color-indigo-100: #d3efeb;
+    --color-indigo-200: #a9ded7;
+    --color-indigo-300: #74c7be;
+    --color-indigo-400: #3aa9a0;
+    --color-indigo-500: #168c85;
+    --color-indigo-600: #0c736f;
+    --color-indigo-700: #0a5c5a;
+    --color-slate-50: #f6f9f9;
+    --color-slate-100: #edf2f3;
+    --color-slate-800: #1c3a42;
+    --color-slate-900: #0e2931;
+    --color-marka: #ffc53d;
+    --radius-lg: .7rem;
+    --radius-xl: 1rem;
+    --radius-2xl: 1.4rem;
+    --shadow-sm: 0 1px 2px rgb(14 41 49 / .05), 0 6px 20px -12px rgb(14 41 49 / .18);
+    --shadow-md: 0 18px 34px -18px rgb(14 41 49 / .35);
 }
+
+h1, h2 { letter-spacing: -.02em; text-wrap: balance; }
+main h1 { font-weight: 800; }
+
+input:not([type=checkbox], [type=radio], [type=hidden]), select, textarea {
+    max-width: 100%; min-height: 2.75rem; background-color: #fff;
+    border: 1px solid #cbd8da; border-radius: .7rem;
+}
+input:not([type=checkbox], [type=radio]):focus, select:focus, textarea:focus {
+    outline: none; border-color: #0c736f; box-shadow: 0 0 0 3px rgb(22 140 133 / .2);
+}
+:is(a, button):focus-visible, .seat-checkbox:focus-visible + span { outline: 3px solid #ffc53d; outline-offset: 2px; }
+input[type=checkbox], input[type=radio] { accent-color: #0c736f; }
+input[type=file] { padding: .5rem; }
+button[type=submit] { min-height: 2.6rem; font-weight: 700; }
+
+.overflow-hidden:has(> table) { overflow-x: auto; }
+table thead { text-transform: none; }
+table th { font-size: .8rem; font-weight: 700; white-space: nowrap; }
+table tbody tr:hover { background: #f3faf9; }
+table td { vertical-align: middle; }
+
+/* garis marka jalan */
+.marka { height: 4px; background: repeating-linear-gradient(90deg, #ffc53d 0 28px, transparent 28px 46px); }
+
+.hero { position: relative; overflow: hidden; background: #0e2931; }
+.hero .marka { position: absolute; inset: auto 0 14px; }
+.pill { padding: .65rem 1.1rem; border-radius: 99px; font-size: .875rem; font-weight: 700; background: rgb(255 255 255 / .1); color: #fff; }
+.pill:hover { background: rgb(255 255 255 / .2); }
+.pill.on { background: #ffc53d; color: #0e2931; }
+
+.nav-admin { display: block; padding: .65rem .85rem; border-radius: .6rem; color: #b9cdd1; font-weight: 500; }
+.nav-admin:hover { background: rgb(255 255 255 / .07); color: #fff; }
+.nav-admin.on { background: #ffc53d; color: #0e2931; font-weight: 700; }
+
+article img { transition: transform .3s; }
+article:hover img { transform: scale(1.03); }
+article > div:first-child { overflow: hidden; height: 12rem; }
+
+@media (max-width: 767px) {
+    input, select, textarea { font-size: 16px !important; }
+    table.stack, .stack tbody, .stack tr, .stack td { display: block; width: 100%; }
+    .stack thead { display: none; }
+    .stack tr { padding: .75rem 0; border-bottom: 1px solid #dde7e8; }
+    .stack td { padding: .35rem 1rem !important; text-align: left !important; overflow-wrap: anywhere; }
+    .stack td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; font-weight: 600; color: #6b8288; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* tampilan v2 */
+header + main h1::after { content: ''; display: block; width: 3.5rem; height: 4px; margin-top: .5rem; border-radius: 9px; background: #ffc53d; }
+.hero h1::after, article h2::after { display: none; }
+table thead { background: #0e2931; color: #fff; }
+.bg-white.border-amber-200 { border-top: 4px solid #f59e0b; }
+.bg-white.border-emerald-200 { border-top: 4px solid #10b981; }
+.bg-white.border-indigo-200 { border-top: 4px solid #0c736f; }
+.hero { background: radial-gradient(90% 120% at 100% 0, #0c736f, #0e2931 65%); }
+.seg input { position: absolute; opacity: 0; }
+.seg span { display: block; text-align: center; padding: .6rem; border-radius: .6rem; cursor: pointer; font-weight: 700; font-size: .875rem; }
+.seg input:checked + span { background: #0e2931; color: #fff; }
+.seg input:focus-visible + span { outline: 3px solid #ffc53d; }
+.fav { position: absolute; top: .6rem; right: .6rem; z-index: 2; width: 2.5rem; height: 2.5rem; border-radius: 99px; background: #fff; font-size: 1.3rem; cursor: pointer; }
+.fav[aria-pressed=true] { color: #e11d48; }
+.tool { min-height: 2.6rem; padding: .5rem 1rem; border: 1px solid #cbd8da; border-radius: 99px; background: #fff; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.tool[aria-pressed=true] { background: #0e2931; color: #fff; }
+.step { flex: 1; border-top: 5px solid #dde7e8; padding-top: .5rem; font-size: .75rem; font-weight: 700; color: #6b8288; }
+.step.done { border-color: #ffc53d; color: #0e2931; }
+dialog { margin: auto; width: min(40rem, 94vw); border-radius: 1rem; padding: 1.25rem; }
+dialog::backdrop { background: rgb(14 41 49 / .6); }
+@media (max-width: 639px) { .cust { padding-bottom: 4.5rem; } }

@@ -8,7 +8,14 @@
         <p class="text-sm text-slate-500">Pantau transaksi, verifikasi pembayaran, dan pendapatan terverifikasi.</p>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+    <div class="flex flex-wrap gap-2 mb-5">
+        <a href="{{ route('admin.bookings.index') }}" class="tool">Kelola pemesanan</a>
+        <a href="{{ route('admin.vehicles.create') }}" class="tool">+ Tambah kendaraan</a>
+        <a href="{{ route('admin.schedules.index') }}" class="tool">Atur jadwal bus</a>
+        <a href="{{ route('admin.reports.index') }}" class="tool">Lihat laporan</a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
             <p class="text-xs font-medium text-slate-500 uppercase">Total Pemesanan</p>
             <p class="text-2xl font-bold text-slate-900 mt-1">{{ $stats['total_bookings'] }}</p>

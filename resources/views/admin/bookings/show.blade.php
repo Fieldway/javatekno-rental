@@ -9,9 +9,9 @@
         &larr; Kembali ke daftar pemesanan
     </a>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {{-- Kolom Kiri: Info Pesanan & Bukti Bayar --}}
-        <div class="lg:col-span-2 space-y-6">
+        <div class="xl:col-span-2 space-y-6">
             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                     <div>
