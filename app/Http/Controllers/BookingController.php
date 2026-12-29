@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\Schedule;
 use App\Models\Vehicle;
 use App\Models\VehicleSeat;
+use App\Models\Voucher;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -36,6 +37,7 @@ class BookingController extends Controller
             'customer_whatsapp' => ['required', 'regex:/^(08|628|\+628)[0-9]{7,13}$/'],
             'customer_email' => ['nullable', 'email', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'voucher_code' => ['nullable', 'string', 'max:40'],
             'payment_method' => ['required', Rule::in(array_keys(config('payment.methods')))],
             'captcha_answer' => [$this->turnstileEnabled() ? 'nullable' : 'required', 'integer'],
             'cf-turnstile-response' => [$this->turnstileEnabled() ? 'required' : 'nullable', 'string'],
@@ -113,13 +115,17 @@ class BookingController extends Controller
                     }
 
                     $seatCount = $seats->count();
-                    $totalAmount = $seatCount * (float) $schedule->price_per_seat;
+                    $subtotalAmount = $seatCount * (float) $schedule->price_per_seat;
+                    [$voucher, $discountAmount] = $this->applyVoucher($validated['voucher_code'] ?? null, $subtotalAmount);
+                    $totalAmount = max($subtotalAmount - $discountAmount, 0);
 
                     $booking = Booking::create([
                         'booking_code' => $bookingCode,
                         'booking_type' => 'bus',
                         'vehicle_id' => $vehicle->id,
                         'schedule_id' => $schedule->id,
+                        'voucher_id' => $voucher?->id,
+                        'voucher_code' => $voucher?->code,
                         'customer_name' => $validated['customer_name'],
                         'customer_ktp' => $validated['customer_ktp'],
                         'customer_whatsapp' => $whatsapp,
@@ -129,8 +135,8 @@ class BookingController extends Controller
                         'pickup_location' => !empty($validated['pickup_location']) ? $validated['pickup_location'] : $schedule->route->origin,
                         'dropoff_location' => !empty($validated['dropoff_location']) ? $validated['dropoff_location'] : $schedule->route->destination,
                         'passenger_count' => $seatCount,
-                        'subtotal_amount' => $totalAmount,
-                        'discount_amount' => 0,
+                        'subtotal_amount' => $subtotalAmount,
+                        'discount_amount' => $discountAmount,
                         'total_amount' => $totalAmount,
                         'booking_status' => 'pending',
                         'notes' => $validated['notes'] ?? null,
@@ -165,13 +171,17 @@ class BookingController extends Controller
                         throw new \RuntimeException('Maaf, mobil sudah dipesan pada rentang tanggal tersebut. Silakan pilih tanggal lain.');
                     }
 
-                    $totalAmount = $days * (float) $vehicle->base_price;
+                    $subtotalAmount = $days * (float) $vehicle->base_price;
+                    [$voucher, $discountAmount] = $this->applyVoucher($validated['voucher_code'] ?? null, $subtotalAmount);
+                    $totalAmount = max($subtotalAmount - $discountAmount, 0);
 
                     $booking = Booking::create([
                         'booking_code' => $bookingCode,
                         'booking_type' => 'car',
                         'vehicle_id' => $vehicle->id,
                         'schedule_id' => null,
+                        'voucher_id' => $voucher?->id,
+                        'voucher_code' => $voucher?->code,
                         'customer_name' => $validated['customer_name'],
                         'customer_ktp' => $validated['customer_ktp'],
                         'customer_whatsapp' => $whatsapp,
@@ -181,8 +191,8 @@ class BookingController extends Controller
                         'pickup_location' => $validated['pickup_location'],
                         'dropoff_location' => $validated['dropoff_location'],
                         'passenger_count' => 1,
-                        'subtotal_amount' => $totalAmount,
-                        'discount_amount' => 0,
+                        'subtotal_amount' => $subtotalAmount,
+                        'discount_amount' => $discountAmount,
                         'total_amount' => $totalAmount,
                         'booking_status' => 'pending',
                         'notes' => $validated['notes'] ?? null,
@@ -359,7 +369,7 @@ class BookingController extends Controller
         ]);
 
         $code = strtoupper(trim($validated['booking_code']));
-        $booking = Booking::with(['vehicle', 'schedule.route', 'bookingSeats.vehicleSeat', 'latestPayment'])
+        $booking = Booking::with(['vehicle', 'schedule.route', 'bookingSeats.vehicleSeat', 'latestPayment', 'review'])
             ->where('booking_code', $code)
             ->first();
 
@@ -438,5 +448,23 @@ class BookingController extends Controller
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    private function applyVoucher(?string $rawCode, float $subtotal): array
+    {
+        $code = strtoupper(trim((string) $rawCode));
+        if ($code === '') {
+            return [null, 0.0];
+        }
+
+        $voucher = Voucher::where('code', $code)->lockForUpdate()->first();
+        if (!$voucher || !$voucher->isUsableFor($subtotal)) {
+            throw new \RuntimeException('Kode voucher tidak valid, sudah kedaluwarsa, atau belum memenuhi minimum transaksi.');
+        }
+
+        $discount = $voucher->calculateDiscount($subtotal);
+        $voucher->increment('used_count');
+
+        return [$voucher, $discount];
     }
 }

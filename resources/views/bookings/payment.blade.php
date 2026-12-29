@@ -42,6 +42,11 @@
                     <p class="text-xs text-slate-500">
                         {{ $booking->pickup_location }} &rarr; {{ $booking->dropoff_location }}
                     </p>
+                    <p class="text-xs mt-1 space-x-2">
+                        <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($booking->pickup_location) }}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">Peta Jemput</a>
+                        <span class="text-slate-300">|</span>
+                        <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($booking->dropoff_location) }}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">Peta Tujuan</a>
+                    </p>
                 </div>
                 <div>
                     <p class="text-slate-500">Jadwal / Tanggal</p>
@@ -65,6 +70,9 @@
                             Salin
                         </button>
                     </div>
+                    @if ($booking->discount_amount > 0)
+                        <p class="text-xs text-emerald-700">Diskon ({{ $booking->voucher_code }}): -Rp {{ number_format($booking->discount_amount, 0, ',', '.') }}</p>
+                    @endif
                     <p class="text-xs text-slate-500">Metode: <strong>{{ $activeMethod['label'] }}</strong></p>
                 </div>
             </div>

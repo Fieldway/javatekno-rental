@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\ServiceCategoryController;
 use App\Http\Controllers\Admin\VehicleController;
 use App\Http\Controllers\Admin\VehicleSeatController;
+use App\Http\Controllers\Admin\VoucherController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\Admin\WhatsappTemplateController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CatalogController;
@@ -42,6 +44,9 @@ Route::get('/check-booking', [BookingController::class, 'checkForm'])->name('boo
 Route::post('/check-booking', [BookingController::class, 'checkStatus'])
     ->middleware('throttle:20,1')
     ->name('bookings.check.submit');
+Route::post('/bookings/{booking:booking_code}/review', [ReviewController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('bookings.review.store');
 
 // ========================
 // HALAMAN ADMINISTRATOR
@@ -93,6 +98,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Template WhatsApp
         Route::get('/templates', [WhatsappTemplateController::class, 'index'])->name('templates.index');
         Route::put('/templates/{template}', [WhatsappTemplateController::class, 'update'])->name('templates.update');
+
+        // Voucher & Diskon
+        Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
+        Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
+        Route::patch('/vouchers/{voucher}/toggle', [VoucherController::class, 'toggle'])->name('vouchers.toggle');
 
         // Laporan Pendapatan
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

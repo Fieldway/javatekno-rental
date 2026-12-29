@@ -21,6 +21,8 @@ class CatalogController extends Controller
         $categories = ServiceCategory::where('is_active', true)->orderBy('name')->get();
 
         $vehicles = Vehicle::with('serviceCategory')
+            ->withAvg('reviews', 'rating')
+            ->withCount('reviews')
             ->where('status', 'available')
             ->when(in_array($type, ['car', 'bus'], true), fn ($query) => $query->where('vehicle_type', $type))
             ->when($categoryId, fn ($query) => $query->where('service_category_id', (int) $categoryId))
@@ -51,10 +53,12 @@ class CatalogController extends Controller
     public function show(Request $request, Vehicle $vehicle): View
     {
         abort_if($vehicle->status !== 'available', 404);
+        $vehicle->loadAvg('reviews', 'rating')->loadCount('reviews');
 
         $vehicle->load([
             'serviceCategory',
             'seats' => fn ($q) => $q->where('is_active', true)->orderBy('row_number')->orderBy('column_number'),
+            'reviews' => fn ($q) => $q->latest()->take(15),
         ]);
 
         $schedules = collect();

@@ -49,6 +49,29 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Ulasan Pelanggan --}}
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold text-slate-900">Ulasan Pelanggan</h2>
+                    @if ($vehicle->reviews_count > 0)
+                        <span class="text-xs font-semibold text-amber-700">{{ number_format($vehicle->reviews_avg_rating, 1) }}/5 ({{ $vehicle->reviews_count }} ulasan)</span>
+                    @endif
+                </div>
+                @forelse ($vehicle->reviews as $review)
+                    <div class="py-2.5 border-t border-slate-100 text-xs space-y-0.5">
+                        <div class="flex justify-between">
+                            <span class="font-semibold text-slate-800">{{ $review->customer_name }}</span>
+                            <span class="font-semibold text-amber-700">{{ $review->rating }}/5</span>
+                        </div>
+                        @if ($review->comment)
+                            <p class="text-slate-600">{{ $review->comment }}</p>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-xs text-slate-500">Belum ada ulasan untuk armada ini.</p>
+                @endforelse
+            </div>
         </div>
 
         {{-- Kolom Kanan: Form Pemesanan Tanpa Login --}}

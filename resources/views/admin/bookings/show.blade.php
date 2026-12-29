@@ -9,9 +9,9 @@
         &larr; Kembali ke daftar pemesanan
     </a>
 
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {{-- Kolom Kiri: Info Pesanan & Bukti Bayar --}}
-        <div class="xl:col-span-2 space-y-6">
+        <div class="lg:col-span-2 space-y-6">
             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                     <div>
@@ -44,6 +44,11 @@
                     <div>
                         <p class="text-slate-500">Lokasi / Rute</p>
                         <p class="font-medium">{{ $booking->pickup_location }} &rarr; {{ $booking->dropoff_location }}</p>
+                        <p class="text-xs mt-0.5 space-x-2">
+                            <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($booking->pickup_location) }}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">Peta Jemput</a>
+                            <span class="text-slate-300">|</span>
+                            <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($booking->dropoff_location) }}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">Peta Tujuan</a>
+                        </p>
                     </div>
                     <div>
                         <p class="text-slate-500">Jadwal / Kursi</p>
@@ -89,6 +94,11 @@
         <div class="space-y-6">
             <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
                 <h2 class="font-bold text-slate-900">Verifikasi & Status</h2>
+
+                <a href="{{ route('bookings.ticket', $booking->booking_code) }}" target="_blank"
+                   class="block w-full text-center py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">
+                    Cetak E-Ticket / Invoice
+                </a>
 
                 @if (!$payment || $payment->payment_status !== 'verified')
                     <form action="{{ route('admin.bookings.verify', $booking) }}" method="POST">

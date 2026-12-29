@@ -14,6 +14,8 @@ class Booking extends Model
         'booking_type',
         'vehicle_id',
         'schedule_id',
+        'voucher_id',
+        'voucher_code',
         'customer_name',
         'customer_ktp',
         'customer_whatsapp',
@@ -35,7 +37,7 @@ class Booking extends Model
     protected function casts(): array
     {
         return [
-            'customer_ktp' => 'encrypted', // Enkripsi otomatis di database
+            'customer_ktp' => 'encrypted',
             'start_date' => 'date',
             'end_date' => 'date',
             'subtotal_amount' => 'decimal:2',
@@ -55,6 +57,11 @@ class Booking extends Model
         return $this->belongsTo(Schedule::class);
     }
 
+    public function voucher(): BelongsTo
+    {
+        return $this->belongsTo(Voucher::class);
+    }
+
     public function bookingSeats(): HasMany
     {
         return $this->hasMany(BookingSeat::class);
@@ -68,5 +75,10 @@ class Booking extends Model
     public function latestPayment(): HasOne
     {
         return $this->hasOne(Payment::class)->latestOfMany();
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(Review::class);
     }
 }

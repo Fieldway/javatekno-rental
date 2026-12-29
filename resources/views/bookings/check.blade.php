@@ -48,7 +48,12 @@
                 <div class="text-sm space-y-1.5 text-slate-700">
                     <p>Nama: <strong>{{ $booking->customer_name }}</strong> (KTP: {{ $maskedKtp }})</p>
                     <p>Armada: <strong>{{ $booking->vehicle->name }}</strong></p>
-                    <p>Rute / Lokasi: {{ $booking->pickup_location }} &rarr; {{ $booking->dropoff_location }}</p>
+                    <p>
+                        Rute / Lokasi: {{ $booking->pickup_location }} &rarr; {{ $booking->dropoff_location }}
+                        (<a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($booking->pickup_location) }}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">Peta Jemput</a>
+                        /
+                        <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($booking->dropoff_location) }}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">Peta Tujuan</a>)
+                    </p>
                     @if ($booking->booking_type === 'bus' && $booking->bookingSeats->isNotEmpty())
                         <p>Kursi: <strong>{{ $booking->bookingSeats->pluck('vehicleSeat.seat_number')->implode(', ') }}</strong></p>
                     @else
@@ -69,6 +74,42 @@
                     </a>
                 </div>
             </div>
+
+            @if (in_array($booking->booking_status, ['confirmed', 'ongoing', 'completed'], true))
+                <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                    <h2 class="text-base font-bold text-slate-900 mb-2">Rating & Ulasan Armada</h2>
+                    @if ($booking->review)
+                        <p class="text-sm text-slate-700">
+                            Anda memberi nilai <strong>{{ $booking->review->rating }}/5</strong>.
+                        </p>
+                        @if ($booking->review->comment)
+                            <p class="text-xs text-slate-500 mt-1">{{ $booking->review->comment }}</p>
+                        @endif
+                    @else
+                        <form action="{{ route('bookings.review.store', $booking->booking_code) }}" method="POST" class="space-y-3">
+                            @csrf
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Rating (1 sampai 5)</label>
+                                <select name="rating" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                    <option value="5">5 - Sangat Puas</option>
+                                    <option value="4">4 - Puas</option>
+                                    <option value="3">3 - Cukup</option>
+                                    <option value="2">2 - Kurang</option>
+                                    <option value="1">1 - Buruk</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Ulasan (Opsional)</label>
+                                <textarea name="comment" rows="2" placeholder="Ceritakan pengalaman perjalanan Anda..."
+                                          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+                            </div>
+                            <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+                                Kirim Ulasan
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            @endif
         @endif
     </div>
 @endsection
