@@ -37,8 +37,6 @@
                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">{{ old('notes') }}</textarea>
     </div>
 
-
-
     <div>
         <label class="block text-sm font-medium text-slate-700 mb-1">Kode Voucher / Diskon (Opsional)</label>
         <input type="text" name="voucher_code" value="{{ old('voucher_code') }}" placeholder="Contoh: HEMAT10"
@@ -49,15 +47,21 @@
         <p class="text-sm font-semibold text-slate-800 mb-2">Pilih Metode Pembayaran *</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             @foreach (config('payment.methods') as $key => $method)
+                @php
+                    $defaultMethod = config('services.midtrans.server_key') ? 'midtrans_sandbox' : 'bca_transfer';
+                    $subtitle = match ($method['type']) {
+                        'gateway' => 'Verifikasi otomatis (Sandbox)',
+                        'qris' => 'Scan QR lalu upload bukti bayar',
+                        default => 'Transfer ke rekening ' . $method['short'] . ' (manual)',
+                    };
+                @endphp
                 <label class="flex items-start gap-2.5 rounded-lg border border-slate-300 bg-white p-3 cursor-pointer hover:border-indigo-400 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
                     <input type="radio" name="payment_method" value="{{ $key }}"
                            class="mt-0.5 accent-indigo-600"
-                           {{ old('payment_method', 'bca_transfer') === $key ? 'checked' : '' }} required>
+                           {{ old('payment_method', $defaultMethod) === $key ? 'checked' : '' }} required>
                     <span class="text-xs">
                         <span class="block font-semibold text-slate-900">{{ $method['label'] }}</span>
-                        <span class="block text-slate-500 mt-0.5">
-                            {{ $method['type'] === 'qris' ? 'Scan QR dari e-wallet / m-banking' : 'Transfer ke rekening ' . $method['short'] }}
-                        </span>
+                        <span class="block text-slate-500 mt-0.5">{{ $subtitle }}</span>
                     </span>
                 </label>
             @endforeach

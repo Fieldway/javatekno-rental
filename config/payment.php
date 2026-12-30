@@ -3,12 +3,23 @@
 return [
     /*
     |--------------------------------------------------------------------------
-    | Daftar Metode Pembayaran (Mode Simulasi / Testing)
+    | Daftar Metode Pembayaran
     |--------------------------------------------------------------------------
-    | Ubah nomor rekening, nama pemilik, atau qris_image_url sesuai kebutuhan.
-    | Untuk QRIS asli, cukup isi 'qris_image_url' dengan path/URL gambar QRIS Anda.
+    | - midtrans_sandbox: verifikasi otomatis lewat Midtrans Snap (Sandbox/Production).
+    | - bca_transfer / mandiri_transfer / bri_transfer / qris: mode manual (upload bukti).
     */
     'methods' => [
+        'midtrans_sandbox' => [
+            'label' => 'Midtrans (VA, QRIS, E-Wallet, Kartu)',
+            'short' => 'Midtrans',
+            'type' => 'gateway',
+            'instructions' => [
+                'Klik tombol Bayar Sekarang (Midtrans Sandbox).',
+                'Pilih channel pembayaran (BCA/BNI/BRI/Mandiri VA, QRIS, GoPay, dll.).',
+                'Selesaikan pembayaran di Simulator Midtrans Sandbox.',
+                'Status pesanan akan berubah menjadi Lunas & Confirmed secara otomatis.',
+            ],
+        ],
         'bca_transfer' => [
             'label' => 'Transfer Bank BCA',
             'short' => 'BCA',
@@ -52,12 +63,12 @@ return [
             ],
         ],
         'qris' => [
-            'label' => 'QRIS (E-Wallet & Mobile Banking)',
+            'label' => 'QRIS (Manual / Upload Bukti)',
             'short' => 'QRIS',
             'type' => 'qris',
             'merchant_name' => 'JAVATEKNO RENTAL (SIMULASI)',
             'nmid' => 'ID1020000000000',
-            'qris_image_url' => null, // Isi URL/path jika sudah punya gambar QRIS merchant asli
+            'qris_image_url' => null,
             'instructions' => [
                 'Buka aplikasi pembayaran yang mendukung QRIS (GoPay, OVO, DANA, ShopeePay, atau Mobile Banking).',
                 'Pindai QR Code yang tampil di layar.',

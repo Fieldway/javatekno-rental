@@ -9,14 +9,15 @@ use App\Models\Schedule;
 use App\Models\Vehicle;
 use App\Models\VehicleSeat;
 use App\Models\Voucher;
+use App\Services\MidtransService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class BookingController extends Controller
@@ -29,7 +30,6 @@ class BookingController extends Controller
         $vehicle = Vehicle::findOrFail($request->input('vehicle_id'));
         abort_if($vehicle->status !== 'available', 404);
 
-        // 1. Validasi dasar + CAPTCHA anti-bot
         $rules = [
             'vehicle_id' => ['required', 'exists:vehicles,id'],
             'customer_name' => ['required', 'string', 'max:120'],
@@ -62,7 +62,6 @@ class BookingController extends Controller
             'seat_ids.required' => 'Pilih minimal 1 kursi bus terlebih dahulu.',
         ]);
 
-        // Verifikasi anti-bot: Cloudflare Turnstile (jika dikonfigurasi di .env) atau fallback Math CAPTCHA session
         if ($this->turnstileEnabled()) {
             $token = $validated['cf-turnstile-response'] ?? '';
             if (!$this->verifyTurnstile($token, $request->ip())) {
@@ -79,7 +78,6 @@ class BookingController extends Controller
             }
         }
 
-        // Normalisasi nomor WA ke format 628...
         $whatsapp = $this->normalizeWhatsapp($validated['customer_whatsapp']);
 
         try {
@@ -94,7 +92,6 @@ class BookingController extends Controller
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                    // Pastikan semua kursi yang dipilih milik bus ini & aktif
                     $seats = VehicleSeat::where('vehicle_id', $vehicle->id)
                         ->whereIn('id', $validated['seat_ids'])
                         ->where('is_active', true)
@@ -104,7 +101,6 @@ class BookingController extends Controller
                         throw new \RuntimeException('Beberapa kursi yang dipilih tidak valid untuk armada ini.');
                     }
 
-                    // Cek bentrok kursi
                     $alreadyBooked = BookingSeat::where('schedule_id', $schedule->id)
                         ->whereIn('vehicle_seat_id', $seats->pluck('id'))
                         ->where('is_active', true)
@@ -153,7 +149,6 @@ class BookingController extends Controller
                         ]);
                     }
                 } else {
-                    // Kunci baris kendaraan saat cek bentrok tanggal (anti double-booking mobil)
                     Vehicle::where('id', $vehicle->id)->lockForUpdate()->first();
 
                     $startDate = Carbon::parse($validated['start_date'])->startOfDay();
@@ -200,7 +195,6 @@ class BookingController extends Controller
                     ]);
                 }
 
-                // Catat tagihan pembayaran awal
                 Payment::create([
                     'booking_id' => $booking->id,
                     'payment_method' => $validated['payment_method'],
@@ -212,7 +206,6 @@ class BookingController extends Controller
                 return $booking;
             });
         } catch (QueryException $e) {
-            // Menangkap pelanggaran partial unique index PostgreSQL pada booking_seats
             if ($e->getCode() === '23505') {
                 return back()->withInput()->withErrors([
                     'seat_ids' => 'Kursi yang dipilih baru saja terpesan. Silakan muat ulang dan pilih kursi lain.',
@@ -223,7 +216,6 @@ class BookingController extends Controller
             return back()->withInput()->withErrors(['booking' => $e->getMessage()]);
         }
 
-        // Tandai sesi customer agar boleh langsung membuka halaman pembayaran pesanannya sendiri
         $verifiedCodes = $request->session()->get('verified_bookings', []);
         $verifiedCodes[] = $booking->booking_code;
         $request->session()->put('verified_bookings', array_unique($verifiedCodes));
@@ -234,9 +226,9 @@ class BookingController extends Controller
     }
 
     /**
-     * Halaman rincian tagihan & upload bukti pembayaran.
+     * Halaman rincian tagihan, pembayaran Midtrans Snap, atau upload bukti manual.
      */
-    public function showPayment(Request $request, Booking $booking): View|RedirectResponse
+    public function showPayment(Request $request, Booking $booking, MidtransService $midtrans): View|RedirectResponse
     {
         if (!$this->isBookingAuthorized($request, $booking)) {
             return redirect()
@@ -247,8 +239,18 @@ class BookingController extends Controller
         $booking->load(['vehicle', 'schedule.route', 'bookingSeats.vehicleSeat', 'latestPayment']);
 
         $paymentMethods = config('payment.methods');
-        $activeMethodKey = $booking->latestPayment->payment_method ?? 'bca_transfer';
+        $activeMethodKey = $booking->latestPayment->payment_method ?? 'midtrans_sandbox';
         $activeMethod = $paymentMethods[$activeMethodKey] ?? reset($paymentMethods);
+
+        $snapToken = null;
+        $midtransError = null;
+        $payment = $booking->latestPayment;
+
+        if ($activeMethodKey === 'midtrans_sandbox' && $payment && $payment->payment_status !== 'verified') {
+            $snapResult = $midtrans->getOrCreateSnapToken($booking, $payment);
+            $snapToken = $snapResult['token'];
+            $midtransError = $snapResult['error'];
+        }
 
         return view('bookings.payment', [
             'booking' => $booking,
@@ -256,12 +258,16 @@ class BookingController extends Controller
             'paymentMethods' => $paymentMethods,
             'activeMethodKey' => $activeMethodKey,
             'activeMethod' => $activeMethod,
+            'snapToken' => $snapToken,
+            'midtransError' => $midtransError,
+            'midtransJsUrl' => $midtrans->snapJsUrl(),
+            'midtransClientKey' => config('services.midtrans.client_key'),
+            'midtransConfigured' => $midtrans->isConfigured(),
         ]);
     }
 
-
     /**
-     * Mengganti metode pembayaran (sebelum pembayaran diverifikasi admin).
+     * Mengganti metode pembayaran (sebelum pembayaran terverifikasi).
      */
     public function changePaymentMethod(Request $request, Booking $booking): RedirectResponse
     {
@@ -280,9 +286,12 @@ class BookingController extends Controller
             return back()->with('success', 'Pembayaran sudah diverifikasi, metode tidak dapat diubah.');
         }
 
-        $payment->update([
-            'payment_method' => $validated['payment_method'],
-        ]);
+        $data = ['payment_method' => $validated['payment_method']];
+        if ($payment->payment_method !== $validated['payment_method'] && $validated['payment_method'] !== 'midtrans_sandbox') {
+            $data['snap_token'] = null;
+        }
+
+        $payment->update($data);
 
         return back()->with('success', 'Metode pembayaran berhasil diubah.');
     }
@@ -321,10 +330,8 @@ class BookingController extends Controller
         return back()->with('success', 'Bukti transfer berhasil diunggah! Admin akan segera memverifikasi pesanan Anda.');
     }
 
-
     /**
      * Menampilkan E-Ticket / Invoice Digital (siap cetak / Save as PDF).
-     * Bisa dibuka oleh customer yang sudah terverifikasi di session atau admin yang login.
      */
     public function showTicket(Request $request, Booking $booking): View|RedirectResponse
     {
@@ -379,7 +386,6 @@ class BookingController extends Controller
                 ->withErrors(['booking_code' => 'Kode booking atau 4 digit terakhir WhatsApp tidak cocok.']);
         }
 
-        // Simpan izin akses di session agar customer bisa klik upload bukti bayar
         $verifiedCodes = $request->session()->get('verified_bookings', []);
         $verifiedCodes[] = $booking->booking_code;
         $request->session()->put('verified_bookings', array_unique($verifiedCodes));

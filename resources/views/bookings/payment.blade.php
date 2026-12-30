@@ -14,10 +14,17 @@
         ];
         $badge = $statusLabel[$payment->payment_status ?? 'pending'] ?? ['Pending', 'bg-slate-100 text-slate-700'];
         $isVerified = $payment && $payment->payment_status === 'verified';
+        $isGateway = ($activeMethod['type'] ?? '') === 'gateway';
         $qrisPayload = 'QRIS|JAVATEKNO|' . $booking->booking_code . '|' . (int) $booking->total_amount;
     @endphp
 
     <div class="max-w-3xl mx-auto space-y-6">
+        @if ($errors->has('midtrans'))
+            <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                {{ $errors->first('midtrans') }}
+            </div>
+        @endif
+
         {{-- Ringkasan Booking --}}
         <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
@@ -88,12 +95,16 @@
             </div>
         </div>
 
-        {{-- Tujuan Pembayaran (Transfer Bank / QRIS) --}}
+        {{-- Area Pembayaran --}}
         <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-lg font-bold text-slate-900">Tujuan Pembayaran: {{ $activeMethod['label'] }}</h2>
-                    <p class="text-xs text-slate-500">Mode simulasi/testing. Anda dapat mengganti nomor rekening asli di <code>config/payment.php</code>.</p>
+                    <h2 class="text-lg font-bold text-slate-900">Pembayaran: {{ $activeMethod['label'] }}</h2>
+                    @if ($isGateway)
+                        <p class="text-xs text-slate-500">Verifikasi otomatis melalui Midtrans Snap Sandbox (tanpa upload bukti transfer).</p>
+                    @else
+                        <p class="text-xs text-slate-500">Mode manual/simulasi. Anda dapat mengganti nomor rekening asli di <code>config/payment.php</code>.</p>
+                    @endif
                 </div>
             </div>
 
@@ -113,7 +124,47 @@
                 </form>
             @endif
 
-            @if ($activeMethod['type'] === 'qris')
+            @if ($isGateway)
+                @if ($isVerified)
+                    <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-5 text-sm text-emerald-800">
+                        <p class="font-bold">Pembayaran Terverifikasi Otomatis</p>
+                        <p class="text-xs mt-1">
+                            Referensi Midtrans: <span class="font-mono">{{ $payment->payment_reference }}</span>. Pesanan Anda sudah dikonfirmasi dan E-Ticket siap dicetak.
+                        </p>
+                    </div>
+                @elseif (!empty($midtransError))
+                    <div class="rounded-xl bg-amber-50 border border-amber-200 p-5 text-sm text-amber-900 space-y-2">
+                        <p class="font-bold">Midtrans belum siap digunakan</p>
+                        <p class="text-xs">{{ $midtransError }}</p>
+                        <p class="text-xs text-amber-800">Sementara itu, Anda dapat mengganti metode pembayaran ke Transfer Bank atau QRIS manual pada dropdown di atas.</p>
+                    </div>
+                @else
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Midtrans Order ID</p>
+                            <p class="font-mono text-sm font-bold text-slate-900">{{ $payment->payment_reference }}</p>
+                            @if ($payment->gateway_status)
+                                <p class="text-xs text-slate-500">Status gateway terakhir: <strong>{{ strtoupper($payment->gateway_status) }}</strong></p>
+                            @endif
+                        </div>
+
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="pay-button"
+                                    class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition cursor-pointer">
+                                Bayar Sekarang (Midtrans Sandbox)
+                            </button>
+
+                            <form id="midtrans-sync-form" action="{{ route('bookings.midtrans.sync', $booking->booking_code) }}" method="POST">
+                                @csrf
+                                <button type="submit"
+                                        class="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium transition cursor-pointer">
+                                    Cek Status Pembayaran
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+            @elseif ($activeMethod['type'] === 'qris')
                 <div class="rounded-xl bg-slate-50 border border-slate-200 p-6 flex flex-col items-center text-center space-y-3">
                     <p class="text-xs font-bold uppercase tracking-widest text-slate-500">QRIS Standard (Simulasi)</p>
                     <p class="font-bold text-slate-900">{{ $activeMethod['merchant_name'] }}</p>
@@ -163,33 +214,35 @@
             </div>
         </div>
 
-        {{-- Upload Bukti Transfer / QRIS --}}
-        <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-            <h2 class="text-lg font-bold text-slate-900 mb-2">Upload Bukti Pembayaran</h2>
+        {{-- Upload Bukti Transfer / QRIS (hanya untuk metode manual) --}}
+        @if (!$isGateway)
+            <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                <h2 class="text-lg font-bold text-slate-900 mb-2">Upload Bukti Pembayaran</h2>
 
-            @if ($payment && $payment->proof_image_path)
-                <div class="mb-4">
-                    <p class="text-sm text-slate-600 mb-2">Bukti yang sudah diunggah:</p>
-                    <img src="{{ asset('storage/' . $payment->proof_image_path) }}" alt="Bukti Pembayaran"
-                         class="max-h-64 rounded-lg border border-slate-200">
-                </div>
-            @endif
-
-            @if (!$isVerified)
-                <form action="{{ route('bookings.upload-proof', $booking->booking_code) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Foto / Screenshot Bukti (JPG/PNG/WEBP, maks 2 MB)</label>
-                        <input type="file" name="proof_image" accept="image/*" required
-                               class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-medium hover:file:bg-indigo-100">
+                @if ($payment && $payment->proof_image_path)
+                    <div class="mb-4">
+                        <p class="text-sm text-slate-600 mb-2">Bukti yang sudah diunggah:</p>
+                        <img src="{{ asset('storage/' . $payment->proof_image_path) }}" alt="Bukti Pembayaran"
+                             class="max-h-64 rounded-lg border border-slate-200">
                     </div>
-                    <button type="submit"
-                            class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition cursor-pointer">
-                        Unggah Bukti Pembayaran
-                    </button>
-                </form>
-            @endif
-        </div>
+                @endif
+
+                @if (!$isVerified)
+                    <form action="{{ route('bookings.upload-proof', $booking->booking_code) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                        @csrf
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Pilih Foto / Screenshot Bukti (JPG/PNG/WEBP, maks 2 MB)</label>
+                            <input type="file" name="proof_image" accept="image/*" required
+                                   class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-medium hover:file:bg-indigo-100">
+                        </div>
+                        <button type="submit"
+                                class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition cursor-pointer">
+                            Unggah Bukti Pembayaran
+                        </button>
+                    </form>
+                @endif
+            </div>
+        @endif
     </div>
 @endsection
 
@@ -203,4 +256,29 @@
         });
     }
 </script>
+@if ($isGateway && !$isVerified && !empty($snapToken) && $midtransConfigured)
+    <script src="{{ $midtransJsUrl }}" data-client-key="{{ $midtransClientKey }}"></script>
+    <script>
+        const payBtn = document.getElementById('pay-button');
+        const syncForm = document.getElementById('midtrans-sync-form');
+        if (payBtn) {
+            payBtn.addEventListener('click', function () {
+                window.snap.pay(@json($snapToken), {
+                    onSuccess: function () {
+                        syncForm?.submit();
+                    },
+                    onPending: function () {
+                        syncForm?.submit();
+                    },
+                    onError: function () {
+                        alert('Terjadi kendala saat memproses pembayaran di Midtrans. Silakan coba lagi.');
+                    },
+                    onClose: function () {
+                        // Customer menutup popup tanpa menyelesaikan pembayaran
+                    }
+                });
+            });
+        }
+    </script>
+@endif
 @endpush

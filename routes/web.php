@@ -11,10 +11,11 @@ use App\Http\Controllers\Admin\ServiceCategoryController;
 use App\Http\Controllers\Admin\VehicleController;
 use App\Http\Controllers\Admin\VehicleSeatController;
 use App\Http\Controllers\Admin\VoucherController;
-use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\Admin\WhatsappTemplateController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\MidtransController;
+use App\Http\Controllers\ReviewController;
 use Illuminate\Support\Facades\Route;
 
 // ========================
@@ -37,6 +38,9 @@ Route::post('/bookings/{booking:booking_code}/payment', [BookingController::clas
 Route::patch('/bookings/{booking:booking_code}/payment-method', [BookingController::class, 'changePaymentMethod'])
     ->middleware('throttle:20,1')
     ->name('bookings.change-method');
+Route::post('/bookings/{booking:booking_code}/midtrans/sync', [MidtransController::class, 'syncStatus'])
+    ->middleware('throttle:20,1')
+    ->name('bookings.midtrans.sync');
 Route::get('/bookings/{booking:booking_code}/ticket', [BookingController::class, 'showTicket'])
     ->name('bookings.ticket');
 
