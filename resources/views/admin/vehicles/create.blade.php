@@ -20,9 +20,9 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1">Tipe</label>
-                    <select name="vehicle_type" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                        <option value="car">Mobil</option>
-                        <option value="bus">Bus (kursi otomatis dibuat)</option>
+                    <select name="vehicle_type" id="vehicle_type_select" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <option value="car" {{ old('vehicle_type', 'car') === 'car' ? 'selected' : '' }}>Mobil</option>
+                        <option value="bus" {{ old('vehicle_type') === 'bus' ? 'selected' : '' }}>Bus (kursi otomatis dibuat)</option>
                     </select>
                 </div>
                 <div>
@@ -38,8 +38,24 @@
                     <input type="number" name="capacity" required min="1" max="80" value="{{ old('capacity', 7) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Harga Dasar (Rp)</label>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Harga Dasar / Sewa Harian (Rp)</label>
                     <input type="number" name="base_price" required min="0" value="{{ old('base_price') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+            </div>
+
+            <div id="car-mode-box" class="rounded-lg bg-indigo-50 border border-indigo-100 p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-800 mb-1">Mode Layanan Mobil</label>
+                    <select name="service_mode" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        <option value="rental" {{ old('service_mode', 'rental') === 'rental' ? 'selected' : '' }}>Hanya Sewa Harian</option>
+                        <option value="travel" {{ old('service_mode') === 'travel' ? 'selected' : '' }}>Hanya Travel / Antar-Jemput (Taxi)</option>
+                        <option value="both" {{ old('service_mode') === 'both' ? 'selected' : '' }}>Sewa Harian &amp; Travel (Keduanya)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-800 mb-1">Tarif Travel / Perjalanan (Rp)</label>
+                    <input type="number" name="travel_price" min="0" value="{{ old('travel_price') }}" placeholder="Kosongkan = sama dgn harga dasar"
+                           class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                 </div>
             </div>
 
@@ -80,4 +96,14 @@
             </button>
         </form>
     </div>
+
+    <script>
+        const typeSelect = document.getElementById('vehicle_type_select');
+        const modeBox = document.getElementById('car-mode-box');
+        const syncModeBox = () => {
+            modeBox.style.display = typeSelect.value === 'car' ? '' : 'none';
+        };
+        typeSelect.addEventListener('change', syncModeBox);
+        syncModeBox();
+    </script>
 @endsection

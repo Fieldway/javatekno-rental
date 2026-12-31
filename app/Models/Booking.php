@@ -21,6 +21,7 @@ class Booking extends Model
         'customer_whatsapp',
         'customer_email',
         'start_date',
+        'pickup_time',
         'end_date',
         'pickup_location',
         'dropoff_location',

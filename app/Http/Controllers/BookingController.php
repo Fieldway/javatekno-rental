@@ -24,14 +24,18 @@ class BookingController extends Controller
 {
     /**
      * Menyimpan pemesanan baru (tanpa login) dengan validasi keamanan & anti double-booking.
+     * Mendukung 3 alur: 'bus' (per kursi + jadwal), 'car' (sewa harian), 'travel' (antar-jemput / taxi).
      */
     public function store(Request $request): RedirectResponse
     {
         $vehicle = Vehicle::findOrFail($request->input('vehicle_id'));
         abort_if($vehicle->status !== 'available', 404);
 
+        $bookingMode = $request->input('booking_mode', 'rental');
+
         $rules = [
             'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'booking_mode' => ['nullable', 'in:rental,travel'],
             'customer_name' => ['required', 'string', 'max:120'],
             'customer_ktp' => ['required', 'digits:16'],
             'customer_whatsapp' => ['required', 'regex:/^(08|628|\+628)[0-9]{7,13}$/'],
@@ -49,7 +53,19 @@ class BookingController extends Controller
             $rules['seat_ids.*'] = ['integer', 'distinct', 'exists:vehicle_seats,id'];
             $rules['pickup_location'] = ['nullable', 'string', 'max:200'];
             $rules['dropoff_location'] = ['nullable', 'string', 'max:200'];
+        } elseif ($bookingMode === 'travel') {
+            if (!$vehicle->supportsTravel()) {
+                return back()->withInput()->withErrors(['booking' => 'Mobil ini hanya tersedia untuk sewa harian, tidak untuk travel.']);
+            }
+            $rules['start_date'] = ['required', 'date', 'after_or_equal:today'];
+            $rules['pickup_time'] = ['required', 'date_format:H:i'];
+            $rules['pickup_location'] = ['required', 'string', 'max:200'];
+            $rules['dropoff_location'] = ['required', 'string', 'max:200'];
+            $rules['passenger_count'] = ['required', 'integer', 'min:1', 'max:' . max(1, (int) $vehicle->capacity)];
         } else {
+            if (!$vehicle->supportsRental()) {
+                return back()->withInput()->withErrors(['booking' => 'Mobil ini hanya tersedia untuk layanan travel, tidak untuk sewa harian.']);
+            }
             $rules['start_date'] = ['required', 'date', 'after_or_equal:today'];
             $rules['end_date'] = ['required', 'date', 'after_or_equal:start_date'];
             $rules['pickup_location'] = ['required', 'string', 'max:200'];
@@ -60,6 +76,8 @@ class BookingController extends Controller
             'customer_ktp.digits' => 'Nomor KTP harus tepat 16 digit angka.',
             'customer_whatsapp.regex' => 'Format nomor WhatsApp tidak valid (gunakan 08... atau 628...).',
             'seat_ids.required' => 'Pilih minimal 1 kursi bus terlebih dahulu.',
+            'pickup_time.date_format' => 'Format jam jemput harus HH:MM (contoh: 08:30).',
+            'passenger_count.max' => 'Jumlah penumpang melebihi kapasitas mobil (' . $vehicle->capacity . ' orang).',
         ]);
 
         if ($this->turnstileEnabled()) {
@@ -81,7 +99,7 @@ class BookingController extends Controller
         $whatsapp = $this->normalizeWhatsapp($validated['customer_whatsapp']);
 
         try {
-            $booking = DB::transaction(function () use ($vehicle, $validated, $whatsapp) {
+            $booking = DB::transaction(function () use ($vehicle, $validated, $whatsapp, $bookingMode) {
                 $bookingCode = $this->generateBookingCode();
 
                 if ($vehicle->vehicle_type === 'bus') {
@@ -148,6 +166,60 @@ class BookingController extends Controller
                             'is_active' => true,
                         ]);
                     }
+                } elseif ($bookingMode === 'travel') {
+                    // Kunci baris kendaraan saat cek bentrok jadwal travel/sewa
+                    Vehicle::where('id', $vehicle->id)->lockForUpdate()->first();
+
+                    $tripDate = Carbon::parse($validated['start_date'])->startOfDay();
+                    $pickupTime = $validated['pickup_time'];
+
+                    // Bentrok jika mobil sedang disewa harian di tanggal tsb, atau sudah ada travel di tanggal & jam sama
+                    $hasCarOverlap = Booking::where('vehicle_id', $vehicle->id)
+                        ->where('booking_type', 'car')
+                        ->whereIn('booking_status', ['pending', 'confirmed', 'ongoing'])
+                        ->whereDate('start_date', '<=', $tripDate->toDateString())
+                        ->whereDate('end_date', '>=', $tripDate->toDateString())
+                        ->exists();
+
+                    $hasTravelOverlap = Booking::where('vehicle_id', $vehicle->id)
+                        ->where('booking_type', 'travel')
+                        ->whereIn('booking_status', ['pending', 'confirmed', 'ongoing'])
+                        ->whereDate('start_date', $tripDate->toDateString())
+                        ->where('pickup_time', $pickupTime)
+                        ->exists();
+
+                    if ($hasCarOverlap || $hasTravelOverlap) {
+                        throw new \RuntimeException('Maaf, mobil sudah dipesan pada tanggal/jam tersebut. Silakan pilih waktu lain.');
+                    }
+
+                    $subtotalAmount = $vehicle->effectiveTravelPrice();
+                    [$voucher, $discountAmount] = $this->applyVoucher($validated['voucher_code'] ?? null, $subtotalAmount);
+                    $totalAmount = max($subtotalAmount - $discountAmount, 0);
+
+                    $booking = Booking::create([
+                        'booking_code' => $bookingCode,
+                        'booking_type' => 'travel',
+                        'vehicle_id' => $vehicle->id,
+                        'schedule_id' => null,
+                        'voucher_id' => $voucher?->id,
+                        'voucher_code' => $voucher?->code,
+                        'customer_name' => $validated['customer_name'],
+                        'customer_ktp' => $validated['customer_ktp'],
+                        'customer_whatsapp' => $whatsapp,
+                        'customer_email' => $validated['customer_email'] ?? null,
+                        'start_date' => $tripDate->toDateString(),
+                        'pickup_time' => $pickupTime,
+                        'end_date' => $tripDate->toDateString(),
+                        'pickup_location' => $validated['pickup_location'],
+                        'dropoff_location' => $validated['dropoff_location'],
+                        'passenger_count' => (int) $validated['passenger_count'],
+                        'subtotal_amount' => $subtotalAmount,
+                        'discount_amount' => $discountAmount,
+                        'total_amount' => $totalAmount,
+                        'booking_status' => 'pending',
+                        'notes' => $validated['notes'] ?? null,
+                        'expires_at' => now()->addHours(24),
+                    ]);
                 } else {
                     Vehicle::where('id', $vehicle->id)->lockForUpdate()->first();
 
@@ -155,8 +227,9 @@ class BookingController extends Controller
                     $endDate = Carbon::parse($validated['end_date'])->startOfDay();
                     $days = $startDate->diffInDays($endDate) + 1;
 
+                    // Bentrok dengan sewa harian lain maupun pesanan travel pada rentang tanggal tsb
                     $hasOverlap = Booking::where('vehicle_id', $vehicle->id)
-                        ->where('booking_type', 'car')
+                        ->whereIn('booking_type', ['car', 'travel'])
                         ->whereIn('booking_status', ['pending', 'confirmed', 'ongoing'])
                         ->whereDate('start_date', '<=', $endDate->toDateString())
                         ->whereDate('end_date', '>=', $startDate->toDateString())
@@ -225,9 +298,6 @@ class BookingController extends Controller
             ->with('success', 'Pesanan berhasil dibuat! Simpan kode booking Anda untuk pengecekan status.');
     }
 
-    /**
-     * Halaman rincian tagihan, pembayaran Midtrans Snap, atau upload bukti manual.
-     */
     public function showPayment(Request $request, Booking $booking, MidtransService $midtrans): View|RedirectResponse
     {
         if (!$this->isBookingAuthorized($request, $booking)) {
@@ -266,9 +336,6 @@ class BookingController extends Controller
         ]);
     }
 
-    /**
-     * Mengganti metode pembayaran (sebelum pembayaran terverifikasi).
-     */
     public function changePaymentMethod(Request $request, Booking $booking): RedirectResponse
     {
         if (!$this->isBookingAuthorized($request, $booking)) {
@@ -296,9 +363,6 @@ class BookingController extends Controller
         return back()->with('success', 'Metode pembayaran berhasil diubah.');
     }
 
-    /**
-     * Upload bukti transfer manual.
-     */
     public function uploadProof(Request $request, Booking $booking): RedirectResponse
     {
         if (!$this->isBookingAuthorized($request, $booking)) {
@@ -330,9 +394,6 @@ class BookingController extends Controller
         return back()->with('success', 'Bukti transfer berhasil diunggah! Admin akan segera memverifikasi pesanan Anda.');
     }
 
-    /**
-     * Menampilkan E-Ticket / Invoice Digital (siap cetak / Save as PDF).
-     */
     public function showTicket(Request $request, Booking $booking): View|RedirectResponse
     {
         $isAdmin = $request->user() && $request->user()->role === 'admin';
@@ -351,9 +412,6 @@ class BookingController extends Controller
         ]);
     }
 
-    /**
-     * Form cek status pemesanan.
-     */
     public function checkForm(Request $request): View
     {
         return view('bookings.check', [
@@ -363,9 +421,6 @@ class BookingController extends Controller
         ]);
     }
 
-    /**
-     * Verifikasi kepemilikan booking dengan Kode Booking + 4 digit terakhir WA.
-     */
     public function checkStatus(Request $request): View|RedirectResponse
     {
         $validated = $request->validate([

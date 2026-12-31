@@ -24,7 +24,13 @@ class CatalogController extends Controller
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
             ->where('status', 'available')
-            ->when(in_array($type, ['car', 'bus'], true), fn ($query) => $query->where('vehicle_type', $type))
+            ->when($type === 'car', fn ($query) => $query
+                ->where('vehicle_type', 'car')
+                ->whereIn('service_mode', ['rental', 'both']))
+            ->when($type === 'travel', fn ($query) => $query
+                ->where('vehicle_type', 'car')
+                ->whereIn('service_mode', ['travel', 'both']))
+            ->when($type === 'bus', fn ($query) => $query->where('vehicle_type', 'bus'))
             ->when($categoryId, fn ($query) => $query->where('service_category_id', (int) $categoryId))
             ->when($q !== '', function ($query) use ($q, $searchBy) {
                 $like = '%' . $q . '%';
@@ -86,6 +92,15 @@ class CatalogController extends Controller
             }
         }
 
+        // Menentukan mode awal form untuk mobil (rental vs travel)
+        $requestedMode = $request->query('mode');
+        $defaultMode = 'rental';
+        if ($vehicle->vehicle_type === 'car') {
+            if ($vehicle->supportsTravel() && (!$vehicle->supportsRental() || $requestedMode === 'travel')) {
+                $defaultMode = 'travel';
+            }
+        }
+
         $numA = random_int(2, 9);
         $numB = random_int(1, 9);
         $request->session()->put('booking_captcha_answer', $numA + $numB);
@@ -95,6 +110,7 @@ class CatalogController extends Controller
             'schedules' => $schedules,
             'selectedSchedule' => $selectedSchedule,
             'bookedSeatIds' => $bookedSeatIds,
+            'defaultMode' => $defaultMode,
             'captchaQuestion' => "{$numA} + {$numB}",
         ]);
     }

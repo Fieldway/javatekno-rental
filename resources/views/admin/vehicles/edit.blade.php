@@ -47,10 +47,30 @@
                     <input type="number" name="capacity" required value="{{ old('capacity', $vehicle->capacity) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Harga Dasar (Rp)</label>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Harga Dasar / Sewa Harian (Rp)</label>
                     <input type="number" name="base_price" required value="{{ old('base_price', (int) $vehicle->base_price) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 </div>
             </div>
+
+            @if ($vehicle->vehicle_type === 'car')
+                <div class="rounded-lg bg-indigo-50 border border-indigo-100 p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-800 mb-1">Mode Layanan Mobil</label>
+                        <select name="service_mode" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                            <option value="rental" {{ old('service_mode', $vehicle->service_mode ?? 'rental') === 'rental' ? 'selected' : '' }}>Hanya Sewa Harian</option>
+                            <option value="travel" {{ old('service_mode', $vehicle->service_mode ?? 'rental') === 'travel' ? 'selected' : '' }}>Hanya Travel / Antar-Jemput (Taxi)</option>
+                            <option value="both" {{ old('service_mode', $vehicle->service_mode ?? 'rental') === 'both' ? 'selected' : '' }}>Sewa Harian &amp; Travel (Keduanya)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-800 mb-1">Tarif Travel / Perjalanan (Rp)</label>
+                        <input type="number" name="travel_price" min="0"
+                               value="{{ old('travel_price', $vehicle->travel_price !== null ? (int) $vehicle->travel_price : '') }}"
+                               placeholder="Kosongkan = sama dgn harga dasar"
+                               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                    </div>
+                </div>
+            @endif
 
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Fasilitas (pisahkan dengan koma)</label>

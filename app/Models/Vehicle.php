@@ -14,9 +14,11 @@ class Vehicle extends Model
         'slug',
         'plate_number',
         'vehicle_type',
+        'service_mode',
         'capacity',
         'facilities',
         'base_price',
+        'travel_price',
         'photo_path',
         'description',
         'status',
@@ -27,7 +29,40 @@ class Vehicle extends Model
         return [
             'facilities' => 'array',
             'base_price' => 'decimal:2',
+            'travel_price' => 'decimal:2',
         ];
+    }
+
+    public function supportsRental(): bool
+    {
+        return $this->vehicle_type === 'car'
+            && in_array($this->service_mode ?? 'rental', ['rental', 'both'], true);
+    }
+
+    public function supportsTravel(): bool
+    {
+        return $this->vehicle_type === 'car'
+            && in_array($this->service_mode ?? 'rental', ['travel', 'both'], true);
+    }
+
+    public function effectiveTravelPrice(): float
+    {
+        return (float) ($this->travel_price !== null && (float) $this->travel_price > 0
+            ? $this->travel_price
+            : $this->base_price);
+    }
+
+    public function serviceModeLabel(): string
+    {
+        if ($this->vehicle_type === 'bus') {
+            return 'Bus';
+        }
+
+        return match ($this->service_mode ?? 'rental') {
+            'travel' => 'Travel',
+            'both' => 'Sewa & Travel',
+            default => 'Sewa',
+        };
     }
 
     public function serviceCategory(): BelongsTo

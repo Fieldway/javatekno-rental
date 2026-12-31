@@ -19,17 +19,11 @@ class VehicleController extends Controller
     {
         $searchBy = $request->query('search_by', 'name');
         $q = trim((string) $request->query('q', ''));
-        $categoryId = $request->query('category_id');
         $type = $request->query('type');
-        $status = $request->query('status');
-
-        $categories = ServiceCategory::orderBy('name')->get();
 
         $vehicles = Vehicle::with('serviceCategory')
             ->withCount('seats')
             ->when(in_array($type, ['car', 'bus'], true), fn ($query) => $query->where('vehicle_type', $type))
-            ->when($categoryId, fn ($query) => $query->where('service_category_id', (int) $categoryId))
-            ->when($status, fn ($query) => $query->where('status', $status))
             ->when($q !== '', function ($query) use ($q, $searchBy) {
                 $like = '%' . $q . '%';
                 if ($searchBy === 'plate') {
@@ -44,7 +38,7 @@ class VehicleController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('admin.vehicles.index', compact('vehicles', 'categories', 'searchBy', 'q', 'categoryId', 'type', 'status'));
+        return view('admin.vehicles.index', compact('vehicles', 'searchBy', 'q', 'type'));
     }
 
     public function create(): View
@@ -60,9 +54,11 @@ class VehicleController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'plate_number' => ['required', 'string', 'max:30', 'unique:vehicles,plate_number'],
             'vehicle_type' => ['required', 'in:car,bus'],
+            'service_mode' => ['nullable', 'in:rental,travel,both'],
             'capacity' => ['required', 'integer', 'min:1', 'max:80'],
             'facilities' => ['nullable', 'string', 'max:500'],
             'base_price' => ['required', 'numeric', 'min:0'],
+            'travel_price' => ['nullable', 'numeric', 'min:0'],
             'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', 'in:available,maintenance,inactive'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -80,16 +76,26 @@ class VehicleController extends Controller
             ? array_values(array_filter(array_map('trim', explode(',', $validated['facilities']))))
             : [];
 
-        DB::transaction(function () use ($validated, $photoPath, $facilities) {
+        $serviceMode = $validated['vehicle_type'] === 'car'
+            ? ($validated['service_mode'] ?? 'rental')
+            : 'rental';
+
+        $travelPrice = $validated['vehicle_type'] === 'car' && isset($validated['travel_price']) && $validated['travel_price'] !== ''
+            ? $validated['travel_price']
+            : null;
+
+        DB::transaction(function () use ($validated, $photoPath, $facilities, $serviceMode, $travelPrice) {
             $vehicle = Vehicle::create([
                 'service_category_id' => $validated['service_category_id'],
                 'name' => $validated['name'],
                 'slug' => Str::slug($validated['name']) . '-' . Str::lower(Str::random(4)),
                 'plate_number' => strtoupper($validated['plate_number']),
                 'vehicle_type' => $validated['vehicle_type'],
+                'service_mode' => $serviceMode,
                 'capacity' => $validated['capacity'],
                 'facilities' => $facilities,
                 'base_price' => $validated['base_price'],
+                'travel_price' => $travelPrice,
                 'photo_path' => $photoPath,
                 'description' => $validated['description'] ?? null,
                 'status' => $validated['status'],
@@ -115,9 +121,11 @@ class VehicleController extends Controller
             'service_category_id' => ['required', 'exists:service_categories,id'],
             'name' => ['required', 'string', 'max:120'],
             'plate_number' => ['required', 'string', 'max:30', 'unique:vehicles,plate_number,' . $vehicle->id],
+            'service_mode' => ['nullable', 'in:rental,travel,both'],
             'capacity' => ['required', 'integer', 'min:1', 'max:80'],
             'facilities' => ['nullable', 'string', 'max:500'],
             'base_price' => ['required', 'numeric', 'min:0'],
+            'travel_price' => ['nullable', 'numeric', 'min:0'],
             'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', 'in:available,maintenance,inactive'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -142,13 +150,23 @@ class VehicleController extends Controller
             ? array_values(array_filter(array_map('trim', explode(',', $validated['facilities']))))
             : [];
 
+        $serviceMode = $vehicle->vehicle_type === 'car'
+            ? ($validated['service_mode'] ?? ($vehicle->service_mode ?? 'rental'))
+            : 'rental';
+
+        $travelPrice = $vehicle->vehicle_type === 'car' && isset($validated['travel_price']) && $validated['travel_price'] !== ''
+            ? $validated['travel_price']
+            : null;
+
         $vehicle->update([
             'service_category_id' => $validated['service_category_id'],
             'name' => $validated['name'],
             'plate_number' => strtoupper($validated['plate_number']),
+            'service_mode' => $serviceMode,
             'capacity' => $validated['capacity'],
             'facilities' => $facilities,
             'base_price' => $validated['base_price'],
+            'travel_price' => $travelPrice,
             'photo_path' => $photoPath,
             'description' => $validated['description'] ?? null,
             'status' => $validated['status'],
